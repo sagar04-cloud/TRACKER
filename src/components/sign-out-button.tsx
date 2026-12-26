@@ -26,7 +26,7 @@ export function SignOutButton({ compact = false }: { compact?: boolean }) {
       onClick={handleSignOut}
       disabled={loading}
       aria-label="Sign out"
-      className="rounded-full gap-2 hover:border-destructive/50 hover:text-destructive"
+      className="gap-1.5 hover:border-destructive/50 hover:text-destructive"
     >
       {loading ? (
         <Loader2 className="h-4 w-4 animate-spin" />

@@ -485,7 +485,7 @@ export function UsersManager({
                   classes.map((cname) => (
                     <span
                       key={cname}
-                      className="text-[11px] rounded-full border border-border bg-white/50 dark:bg-white/8 px-2.5 py-0.5 text-muted-foreground"
+                      className="text-[11px] rounded-lg border border-border bg-background/70 dark:bg-[#0E0E15] px-2.5 py-0.5 text-muted-foreground"
                     >
                       {cname}
                     </span>
@@ -529,9 +529,9 @@ export function UsersManager({
                   title={u.is_active ? "Deactivate" : "Activate"}
                 >
                   {u.is_active ? (
-                    <UserX className="h-4 w-4 text-amber-500 dark:text-amber-400" />
+                    <UserX className="h-4 w-4 text-amber-500 dark:text-[#FBBF24]" />
                   ) : (
-                    <UserCheck className="h-4 w-4 text-emerald-700 dark:text-[#4ADE80]" />
+                    <UserCheck className="h-4 w-4 text-[#4D7C0F] dark:text-[#C6F432]" />
                   )}
                 </Button>
                 <Button
@@ -597,9 +597,9 @@ export function UsersManager({
       {banner && (
         <div
           role="status"
-          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
             banner.type === "success"
-              ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-[#4ADE80]"
+              ? "border-[#65a30d]/40 dark:border-[#C6F432]/40 bg-[#C6F432]/12 text-[#3f6212] dark:text-[#C6F432]"
               : "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-[#be123c] dark:text-[#FF7A93]"
           }`}
         >
@@ -692,7 +692,7 @@ export function UsersManager({
                   name="role"
                   value={role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="flex h-11 w-full rounded-full border border-input bg-white/75 dark:bg-[#0B1C1E]/80 px-4 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex h-10 w-full rounded-xl border border-input bg-background/70 dark:bg-[#0E0E15] px-3.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="teacher">Teacher (Admin)</option>
                   <option value="student">Student</option>
@@ -832,7 +832,7 @@ export function UsersManager({
               placeholder={
                 "full_name,email,role,password,roll_number,department\nAnanya Rao,ananya@presently.edu,student,Presently@2026!#,CS2026-007,Computer Science"
               }
-              className="w-full rounded-2xl border border-input bg-white/75 dark:bg-[#0B1C1E]/80 p-3.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full rounded-xl border border-input bg-background/70 dark:bg-[#0E0E15] p-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
 
             {parsedCsv.length > 0 && (
@@ -941,10 +941,10 @@ export function UsersManager({
               key={item.key}
               type="button"
               onClick={() => setTab(item.key)}
-              className={`rounded-full px-4 py-2 text-xs font-medium transition-all cursor-pointer ${
+              className={`rounded-xl px-3.5 py-2 text-xs font-medium transition-all cursor-pointer ${
                 tab === item.key
-                  ? "bg-[#0B2C2E] text-white dark:bg-white dark:text-[#0B2C2E] shadow-sm font-semibold"
-                  : "bg-white/55 dark:bg-white/8 border border-border text-muted-foreground hover:text-foreground"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
               }`}
             >
               {item.label}
@@ -971,7 +971,7 @@ export function UsersManager({
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <BookOpenCheck className="h-5 w-5 text-emerald-700 dark:text-[#4ADE80]" />
+              <BookOpenCheck className="h-5 w-5 text-[#4D7C0F] dark:text-[#C6F432]" />
               <h2 className="font-heading text-lg font-semibold">
                 Teachers ({teachers.length})
               </h2>
