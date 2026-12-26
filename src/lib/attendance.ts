@@ -13,9 +13,9 @@ export function getAttendanceGrade(percentage: number): {
       grade: "great",
       label: "Great",
       badgeVariant: "lime",
-      textClass: "text-[#4D7C0F] dark:text-[#C6F432]",
-      barClass: "bg-[#65A30D] dark:bg-[#C6F432]",
-      ringColor: "#C6F432",
+      textClass: "text-[#4D7C0F]",
+      barClass: "bg-[#65A30D]",
+      ringColor: "#65A30D",
     };
   }
   if (percentage >= 75) {
@@ -23,18 +23,46 @@ export function getAttendanceGrade(percentage: number): {
       grade: "good",
       label: "Good",
       badgeVariant: "amber",
-      textClass: "text-amber-700 dark:text-[#FBBF24]",
-      barClass: "bg-[#F5A623]",
-      ringColor: "#F5A623",
+      textClass: "text-amber-700",
+      barClass: "bg-[#F59E0B]",
+      ringColor: "#D97706",
     };
   }
   return {
     grade: "low",
     label: "Low",
     badgeVariant: "red",
-    textClass: "text-[#be123c] dark:text-[#FF5C7A]",
-    barClass: "bg-[#FF5C7A]",
-    ringColor: "#FF5C7A",
+    textClass: "text-[#be123c]",
+    barClass: "bg-[#E11D48]",
+    ringColor: "#E11D48",
+  };
+}
+
+export function getTargetGuidance(present: number, held: number): {
+  kind: "empty" | "recover" | "boundary" | "safe";
+  text: string;
+} {
+  if (held === 0) {
+    return { kind: "empty", text: "No sessions held yet" };
+  }
+  const ratio = present / held;
+  if (ratio < 0.75) {
+    const needed = Math.max(1, Math.ceil((0.75 * held - present) / 0.25));
+    return {
+      kind: "recover",
+      text: `Attend next ${needed} class${needed === 1 ? "" : "es"} for 75%`,
+    };
+  }
+  const buffer = Math.floor(present / 0.75 - held);
+  if (buffer <= 0) {
+    return {
+      kind: "boundary",
+      text: "At 75% threshold — attend next class",
+    };
+  }
+  return {
+    kind: "safe",
+    text: `Buffer: ${buffer} class${buffer === 1 ? "" : "es"} above 75%`,
   };
 }
 

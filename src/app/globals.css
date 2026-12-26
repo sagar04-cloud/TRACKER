@@ -1,58 +1,36 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is(.dark *));
+:root,
+html,
+body {
+  color-scheme: light only;
+}
 
 :root {
-  color-scheme: light;
-  --background: #f5f6fb;
-  --foreground: #12121d;
+  color-scheme: light only;
+  --background: #f5f6fa;
+  --foreground: #11131e;
   --card: #ffffff;
-  --card-elevated: #f0f1f8;
-  --card-foreground: #12121d;
+  --card-elevated: #f1f2f8;
+  --card-foreground: #11131e;
   --popover: #ffffff;
-  --popover-foreground: #12121d;
-  --primary: #6b4eff;
+  --popover-foreground: #11131e;
+  --primary: #6246ea;
   --primary-foreground: #ffffff;
-  --secondary: #eceef7;
-  --secondary-foreground: #1f1f33;
-  --muted: #eceef7;
-  --muted-foreground: #5e6078;
+  --secondary: #eceef6;
+  --secondary-foreground: #1d2033;
+  --muted: #eceef6;
+  --muted-foreground: #5f637a;
   --accent: #ede9fe;
   --accent-foreground: #3b1fa8;
   --destructive: #e11d48;
   --destructive-foreground: #ffffff;
   --lime: #4d7c0f;
-  --lime-surface: rgba(132, 204, 22, 0.16);
-  --border: #e3e5f0;
+  --lime-surface: rgba(132, 204, 22, 0.14);
+  --border: #e4e6f1;
   --input: #d6d9e8;
-  --ring: #6b4eff;
-  --radius: 1rem;
-}
-
-.dark {
-  color-scheme: dark;
-  --background: #0b0b12;
-  --foreground: #e8e6f3;
-  --card: #15151f;
-  --card-elevated: #1c1c29;
-  --card-foreground: #e8e6f3;
-  --popover: #191926;
-  --popover-foreground: #e8e6f3;
-  --primary: #7c5cff;
-  --primary-foreground: #ffffff;
-  --secondary: #1e1e2b;
-  --secondary-foreground: #e4e1ec;
-  --muted: #1a1a26;
-  --muted-foreground: #9491a8;
-  --accent: #262044;
-  --accent-foreground: #d8d0ff;
-  --destructive: #ff5c7a;
-  --destructive-foreground: #ffffff;
-  --lime: #c6f432;
-  --lime-surface: rgba(198, 244, 50, 0.13);
-  --border: rgba(255, 255, 255, 0.08);
-  --input: rgba(255, 255, 255, 0.12);
-  --ring: #7c5cff;
+  --ring: #6246ea;
+  --radius: 0.875rem;
 }
 
 @theme inline {
@@ -80,7 +58,7 @@
   --font-heading: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 4px);
-  --radius-sm: calc(var(--radius) - 8px);
+  --radius-sm: calc(var(--radius) - 6px);
 }
 
 * {
@@ -95,7 +73,7 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  transition: background-color 180ms ease, color 180ms ease;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 h1,
@@ -107,6 +85,10 @@ h4,
   letter-spacing: -0.025em;
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 select option {
   background-color: var(--popover);
   color: var(--popover-foreground);
@@ -115,7 +97,7 @@ select option {
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -124,5 +106,5 @@ select option {
 }
 
 .animate-fade-up {
-  animation: fade-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-up 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

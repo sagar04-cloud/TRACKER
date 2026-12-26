@@ -8,8 +8,11 @@ import {
   CheckCheck,
   CheckCircle2,
   Clock,
+  Filter,
   Loader2,
   Save,
+  Search,
+  Trash2,
   UserX,
   X,
 } from "lucide-react";
@@ -24,6 +27,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -57,12 +61,16 @@ export function AttendanceMarker({
   initialClassId,
   initialDate,
   initialSession,
+  heading = "Mark Attendance",
+  subtitle = "Pick a class and date, tap Mark all present, then tap absentees.",
 }: {
   teacherId: string;
   classes: TeacherClassOption[];
   initialClassId?: string;
   initialDate: string;
   initialSession?: InitialSessionSnapshot | null;
+  heading?: string;
+  subtitle?: string;
 }) {
   const supabase = useSupabase();
   const [selectedClassId, setSelectedClassId] = React.useState<string>(() => {
@@ -99,8 +107,12 @@ export function AttendanceMarker({
     return map;
   });
 
+  const [rollSearch, setRollSearch] = React.useState("");
+  const [absentOnly, setAbsentOnly] = React.useState(false);
   const [loadingSession, setLoadingSession] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = React.useState(false);
   const [banner, setBanner] = React.useState<{
     type: "success" | "error";
     text: string;
@@ -208,6 +220,7 @@ export function AttendanceMarker({
       next[s.id] = "present";
     }
     setStatuses(next);
+    setAbsentOnly(false);
     setBanner(null);
   }
 
@@ -327,6 +340,71 @@ export function AttendanceMarker({
     }
   }
 
+  async function handleDeleteSession() {
+    if (!existingSessionId || !selectedClass) return;
+    setDeleting(true);
+    setBanner(null);
+
+    try {
+      const { error } = await supabase
+        .from("class_sessions")
+        .delete()
+        .eq("id", existingSessionId);
+      if (error) throw error;
+
+      const cacheKey = `${selectedClass.id}:${sessionDate}`;
+      sessionCacheRef.current.set(cacheKey, {
+        classId: selectedClass.id,
+        date: sessionDate,
+        sessionId: null,
+        notes: "",
+        updatedAt: null,
+        statuses: {},
+      });
+      setExistingSessionId(null);
+      setLastUpdatedAt(null);
+      setNotes("");
+      setStatuses({});
+      setRecentDatesByClass((prev) => ({
+        ...prev,
+        [selectedClass.id]: (prev[selectedClass.id] ?? []).filter(
+          (d) => d !== sessionDate
+        ),
+      }));
+      setConfirmDeleteOpen(false);
+      setBanner({
+        type: "success",
+        text: `Deleted attendance session for ${selectedClass.name} (${sessionDate}).`,
+      });
+    } catch (err) {
+      setBanner({
+        type: "error",
+        text:
+          err instanceof Error ? err.message : "Failed to delete session.",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const students = React.useMemo(
+    () => selectedClass?.students ?? [],
+    [selectedClass]
+  );
+
+  const visibleStudents = React.useMemo(() => {
+    const q = rollSearch.trim().toLowerCase();
+    return students.filter((s) => {
+      if (absentOnly && statuses[s.id] !== "absent") return false;
+      if (!q) return true;
+      return (
+        s.fullName.toLowerCase().includes(q) ||
+        (s.rollNumber ?? "").toLowerCase().includes(q) ||
+        s.email.toLowerCase().includes(q)
+      );
+    });
+  }, [students, rollSearch, absentOnly, statuses]);
+
   if (classes.length === 0) {
     return (
       <Card>
@@ -342,7 +420,6 @@ export function AttendanceMarker({
     );
   }
 
-  const students = selectedClass?.students ?? [];
   const presentCount = students.filter(
     (s) => statuses[s.id] === "present"
   ).length;
@@ -353,32 +430,23 @@ export function AttendanceMarker({
   const recentDates = recentDatesByClass[selectedClassId] ?? [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-bold">
-            Mark Attendance
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Pick class &amp; date, tap <strong>Mark all present</strong>, then
-            tap absentees and save.
-          </p>
-        </div>
-        <Badge variant="lime" className="self-start sm:self-center">
-          Assigned Classes Only
-        </Badge>
+    <div className="space-y-6 pb-16 md:pb-0">
+      <div>
+        <h1 className="font-heading text-2xl sm:text-3xl font-bold">
+          {heading}
+        </h1>
+        <p className="text-sm text-muted-foreground mt-0.5">{subtitle}</p>
       </div>
 
-      {/* Balanced 2-Column Workspace on Desktop, Single Column on Mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Rail: Class Picker & Session Details */}
+        {/* Left Rail */}
         <div className="lg:col-span-4 space-y-4">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle>Assigned Classes</CardTitle>
+              <CardTitle>Classes</CardTitle>
               <CardDescription>Select a class to mark</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-2.5">
+            <CardContent className="space-y-2">
               {classes.map((cls) => {
                 const active = cls.id === selectedClassId;
                 return (
@@ -386,21 +454,20 @@ export function AttendanceMarker({
                     key={cls.id}
                     type="button"
                     onClick={() => setSelectedClassId(cls.id)}
-                    className={`w-full text-left rounded-xl border p-3.5 transition-all cursor-pointer ${
-                      active
-                        ? "border-primary bg-primary/12 shadow-[0_6px_18px_-8px_rgba(124,92,255,0.5)]"
-                        : "border-border bg-background/60 dark:bg-[#0E0E15] hover:border-primary/40"
-                    }`}
+                    className={`w-full text-left rounded-xl border p-3.5 transition-colors cursor-pointer ${active
+                      ? "border-primary bg-primary/10"
+                      : "border-border bg-background hover:border-foreground/25"
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <Badge variant={active ? "default" : "secondary"}>
+                      <span className="text-xs font-mono font-medium text-primary">
                         {cls.subjectCode}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">
+                      </span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
                         {cls.students.length} students
                       </span>
                     </div>
-                    <p className="font-heading font-semibold text-sm mt-2">
+                    <p className="font-heading font-semibold text-sm mt-1">
                       {cls.name}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
@@ -420,7 +487,7 @@ export function AttendanceMarker({
               </CardTitle>
               <CardDescription>
                 {existingSessionId ? (
-                  <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-[#FBBF24] font-medium">
+                  <span className="inline-flex items-center gap-1.5 text-amber-700 font-medium">
                     <Clock className="h-3.5 w-3.5" />
                     Editing saved session
                     {lastUpdatedAt
@@ -455,11 +522,10 @@ export function AttendanceMarker({
                         key={d}
                         type="button"
                         onClick={() => setSessionDate(d)}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-mono transition-colors cursor-pointer ${
-                          d === sessionDate
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-secondary text-muted-foreground hover:text-foreground"
-                        }`}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-mono tabular-nums transition-colors cursor-pointer ${d === sessionDate
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-secondary text-muted-foreground hover:text-foreground"
+                          }`}
                       >
                         {d}
                       </button>
@@ -478,6 +544,21 @@ export function AttendanceMarker({
                   placeholder="e.g. Lecture 12: Graphs"
                 />
               </div>
+
+              {existingSessionId && (
+                <div className="pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full text-[#be123c] hover:border-[#FF5C7A]/50"
+                    onClick={() => setConfirmDeleteOpen(true)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete Saved Session
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -492,7 +573,7 @@ export function AttendanceMarker({
                   {selectedClass?.subjectCode} · {selectedClass?.subjectName}
                 </CardDescription>
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap tabular-nums">
                 <Badge variant="lime">{presentCount} Present</Badge>
                 <Badge variant="red">{absentCount} Absent</Badge>
                 {unmarkedCount > 0 && (
@@ -501,25 +582,53 @@ export function AttendanceMarker({
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="lime"
-                onClick={markAllPresent}
-                disabled={loadingSession || students.length === 0}
-              >
-                <CheckCheck className="h-4 w-4" />
-                Mark all present
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={markAllAbsent}
-                disabled={loadingSession || students.length === 0}
-              >
-                <UserX className="h-4 w-4 text-[#FF5C7A]" />
-                Mark all absent
-              </Button>
+            <div className="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="lime"
+                  size="sm"
+                  onClick={markAllPresent}
+                  disabled={loadingSession || students.length === 0}
+                >
+                  <CheckCheck className="h-4 w-4" />
+                  Mark all present
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={markAllAbsent}
+                  disabled={loadingSession || students.length === 0}
+                >
+                  <UserX className="h-4 w-4 text-[#FF5C7A]" />
+                  Mark all absent
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setAbsentOnly((p) => !p)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 h-8.5 text-xs font-medium transition-colors cursor-pointer ${absentOnly
+                    ? "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-[#be123c]"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground"
+                    }`}
+                >
+                  <Filter className="h-3.5 w-3.5" />
+                  Absent only
+                </button>
+              </div>
+
+              <div className="relative w-full sm:w-52">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  id="rollcall-search"
+                  name="rollcall_search"
+                  value={rollSearch}
+                  onChange={(e) => setRollSearch(e.target.value)}
+                  placeholder="Search roll no / name"
+                  aria-label="Search student in roll call"
+                  className="h-8.5 pl-8 text-xs"
+                />
+              </div>
             </div>
           </CardHeader>
 
@@ -527,11 +636,10 @@ export function AttendanceMarker({
             {banner && (
               <div
                 role="status"
-                className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
-                  banner.type === "success"
-                    ? "border-[#65a30d]/40 dark:border-[#C6F432]/40 bg-[#C6F432]/12 text-[#3f6212] dark:text-[#C6F432]"
-                    : "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-[#be123c] dark:text-[#FF7A93]"
-                }`}
+                className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${banner.type === "success"
+                  ? "border-[#65a30d]/35 bg-[#84cc16]/12 text-[#3f6212]"
+                  : "border-[#FF5C7A]/35 bg-[#FF5C7A]/12 text-[#be123c]"
+                  }`}
               >
                 <div className="flex items-center gap-2">
                   {banner.type === "success" ? (
@@ -557,13 +665,15 @@ export function AttendanceMarker({
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Loading roster...
               </div>
-            ) : students.length === 0 ? (
+            ) : visibleStudents.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">
-                No students enrolled in {selectedClass?.name}.
+                {students.length === 0
+                  ? `No students enrolled in ${selectedClass?.name}.`
+                  : "No students match your current search/filter."}
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {students.map((student) => {
+                {visibleStudents.map((student) => {
                   const status = statuses[student.id];
                   const isPresent = status === "present";
                   const isAbsent = status === "absent";
@@ -573,13 +683,12 @@ export function AttendanceMarker({
                       key={student.id}
                       type="button"
                       onClick={() => toggleStudentStatus(student.id)}
-                      className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all duration-150 active:scale-[0.99] cursor-pointer ${
-                        isPresent
-                          ? "border-[#65a30d]/40 dark:border-[#C6F432]/40 bg-[#C6F432]/10"
-                          : isAbsent
-                          ? "border-[#FF5C7A]/45 bg-[#FF5C7A]/10"
-                          : "border-border bg-background/60 dark:bg-[#0E0E15] hover:border-primary/40"
-                      }`}
+                      className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${isPresent
+                        ? "border-[#65a30d]/35 bg-[#84cc16]/12"
+                        : isAbsent
+                          ? "border-[#FF5C7A]/40 bg-[#FF5C7A]/10"
+                          : "border-border bg-background hover:border-foreground/25"
+                        }`}
                     >
                       <div className="min-w-0">
                         <p className="font-medium text-sm truncate">
@@ -592,17 +701,17 @@ export function AttendanceMarker({
 
                       <div className="shrink-0">
                         {isPresent ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#C6F432] text-[#0B0B12] px-2.5 py-1 text-xs font-semibold">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-[#65A30D] text-white px-2.5 py-1 text-xs font-semibold">
                             <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                             Present
                           </span>
                         ) : isAbsent ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FF5C7A] text-white px-2.5 py-1 text-xs font-semibold">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-[#FF5C7A] text-white px-2.5 py-1 text-xs font-semibold">
                             <X className="h-3.5 w-3.5 stroke-[2.5]" />
                             Absent
                           </span>
                         ) : (
-                          <span className="inline-flex items-center rounded-full border border-border bg-secondary px-2.5 py-1 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center rounded-lg border border-border bg-secondary px-2.5 py-1 text-xs text-muted-foreground">
                             Tap
                           </span>
                         )}
@@ -613,11 +722,11 @@ export function AttendanceMarker({
               </div>
             )}
 
-            <div className="pt-2 flex justify-end border-t border-border">
+            <div className="hidden md:flex pt-3 justify-end border-t border-border">
               <Button
                 type="button"
                 size="lg"
-                className="w-full sm:w-auto min-w-[200px]"
+                className="min-w-[200px]"
                 disabled={saving || loadingSession || students.length === 0}
                 onClick={handleSave}
               >
@@ -637,6 +746,42 @@ export function AttendanceMarker({
           </CardContent>
         </Card>
       </div>
+
+      {/* Sticky Mobile Save Bar */}
+      <div className="md:hidden fixed bottom-16 inset-x-3 z-20 rounded-xl border border-border bg-card/95 backdrop-blur-md p-2.5 flex items-center justify-between gap-3 shadow-lg">
+        <div className="text-xs tabular-nums pl-1">
+          <span className="text-[#4D7C0F] font-semibold">
+            {presentCount} P
+          </span>
+          <span className="text-muted-foreground mx-1.5">·</span>
+          <span className="text-[#be123c] font-semibold">
+            {absentCount} A
+          </span>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          disabled={saving || loadingSession || students.length === 0}
+          onClick={handleSave}
+        >
+          {saving ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Save className="h-3.5 w-3.5" />
+          )}
+          {existingSessionId ? "Update" : "Save"}
+        </Button>
+      </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="Delete attendance session?"
+        description={`This will permanently remove the saved attendance record for ${selectedClass?.name ?? "this class"} on ${sessionDate}.`}
+        confirmLabel="Delete Session"
+        busy={deleting}
+        onCancel={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleDeleteSession}
+      />
     </div>
   );
 }

@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 interface ParsedCsvRow {
   full_name: string;
@@ -169,6 +170,9 @@ export function UsersManager({
   const [department, setDepartment] = React.useState("Computer Science");
   const [submitting, setSubmitting] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = React.useState<Profile | null>(
+    null
+  );
 
   // CSV import state
   const [showCsv, setShowCsv] = React.useState(false);
@@ -342,10 +346,9 @@ export function UsersManager({
     }
   }
 
-  async function deleteUser(u: Profile) {
-    if (!window.confirm(`Permanently delete ${u.full_name} (${u.email})?`)) {
-      return;
-    }
+  async function confirmDeleteUser() {
+    if (!pendingDelete) return;
+    const u = pendingDelete;
     setBusyId(u.id);
     setBanner(null);
     try {
@@ -356,6 +359,7 @@ export function UsersManager({
       if (!res.ok) throw new Error(data.error ?? "Failed to delete user.");
 
       setUsers((prev) => prev.filter((item) => item.id !== u.id));
+      setPendingDelete(null);
       setBanner({ type: "success", text: `Deleted ${u.full_name}.` });
     } catch (err) {
       setBanner({
@@ -485,7 +489,7 @@ export function UsersManager({
                   classes.map((cname) => (
                     <span
                       key={cname}
-                      className="text-[11px] rounded-lg border border-border bg-background/70 dark:bg-[#0E0E15] px-2.5 py-0.5 text-muted-foreground"
+                      className="text-[11px] rounded-lg border border-border bg-background px-2.5 py-0.5 text-muted-foreground"
                     >
                       {cname}
                     </span>
@@ -529,9 +533,9 @@ export function UsersManager({
                   title={u.is_active ? "Deactivate" : "Activate"}
                 >
                   {u.is_active ? (
-                    <UserX className="h-4 w-4 text-amber-500 dark:text-[#FBBF24]" />
+                    <UserX className="h-4 w-4 text-amber-600" />
                   ) : (
-                    <UserCheck className="h-4 w-4 text-[#4D7C0F] dark:text-[#C6F432]" />
+                    <UserCheck className="h-4 w-4 text-[#4D7C0F]" />
                   )}
                 </Button>
                 <Button
@@ -539,7 +543,7 @@ export function UsersManager({
                   variant="ghost"
                   size="icon"
                   disabled={isBusy}
-                  onClick={() => deleteUser(u)}
+                  onClick={() => setPendingDelete(u)}
                   aria-label={`Delete ${u.full_name}`}
                   title="Delete user"
                 >
@@ -549,6 +553,141 @@ export function UsersManager({
             )}
           </div>
         </CardContent>
+      </Card>
+    );
+  }
+
+  function renderUsersTable(list: Profile[], showRoll: boolean) {
+    return (
+      <Card className="hidden md:block overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-border bg-secondary/40 text-xs text-muted-foreground">
+              <tr>
+                <th className="text-left font-medium px-4 py-3">Name</th>
+                <th className="text-left font-medium px-4 py-3">Email</th>
+                {showRoll && (
+                  <th className="text-left font-medium px-4 py-3">Roll No.</th>
+                )}
+                <th className="text-left font-medium px-4 py-3">Department</th>
+                <th className="text-left font-medium px-4 py-3">Classes</th>
+                <th className="text-left font-medium px-4 py-3">Status</th>
+                <th className="text-right font-medium px-4 py-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {list.map((u) => {
+                const isSelf = u.id === currentAdminId;
+                const isBusy = busyId === u.id;
+                const classes = userClassesMap[u.id] ?? [];
+
+                return (
+                  <tr
+                    key={u.id}
+                    className={`hover:bg-secondary/25 transition-colors ${
+                      !u.is_active ? "opacity-65" : ""
+                    }`}
+                  >
+                    <td className="px-4 py-3 font-medium">
+                      <span className="font-heading">{u.full_name}</span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {u.email}
+                    </td>
+                    {showRoll && (
+                      <td className="px-4 py-3 font-mono text-xs tabular-nums">
+                        {u.roll_number ?? "—"}
+                      </td>
+                    )}
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {u.department ?? "—"}
+                    </td>
+                    <td className="px-4 py-3">
+                      {u.role === "master_admin" ? (
+                        <span className="text-xs text-muted-foreground">
+                          All access
+                        </span>
+                      ) : classes.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {classes.map((cname) => (
+                            <span
+                              key={cname}
+                              className="text-[11px] rounded-md border border-border bg-background px-2 py-0.5 text-muted-foreground"
+                            >
+                              {cname}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <Link
+                          href="/master/academics"
+                          className="text-xs text-primary hover:underline"
+                        >
+                          + Assign
+                        </Link>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {u.is_active ? (
+                        <Badge variant="lime">Active</Badge>
+                      ) : (
+                        <Badge variant="red">Inactive</Badge>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openEdit(u)}
+                          aria-label={`Modify ${u.full_name}`}
+                          title="Modify user"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        {!isSelf && (
+                          <>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              disabled={isBusy}
+                              onClick={() => toggleActive(u)}
+                              aria-label={
+                                u.is_active
+                                  ? `Deactivate ${u.full_name}`
+                                  : `Activate ${u.full_name}`
+                              }
+                              title={u.is_active ? "Deactivate" : "Activate"}
+                            >
+                              {u.is_active ? (
+                                <UserX className="h-4 w-4 text-amber-600" />
+                              ) : (
+                                <UserCheck className="h-4 w-4 text-[#4D7C0F]" />
+                              )}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              disabled={isBusy}
+                              onClick={() => setPendingDelete(u)}
+                              aria-label={`Delete ${u.full_name}`}
+                              title="Delete user"
+                            >
+                              <Trash2 className="h-4 w-4 text-[#FF5C7A]" />
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </Card>
     );
   }
@@ -599,8 +738,8 @@ export function UsersManager({
           role="status"
           className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
             banner.type === "success"
-              ? "border-[#65a30d]/40 dark:border-[#C6F432]/40 bg-[#C6F432]/12 text-[#3f6212] dark:text-[#C6F432]"
-              : "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-[#be123c] dark:text-[#FF7A93]"
+              ? "border-[#65a30d]/40 bg-[#84cc16]/12 text-[#3f6212]"
+              : "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-[#be123c]"
           }`}
         >
           <div className="flex items-center gap-2">
@@ -692,7 +831,7 @@ export function UsersManager({
                   name="role"
                   value={role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="flex h-10 w-full rounded-xl border border-input bg-background/70 dark:bg-[#0E0E15] px-3.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="teacher">Teacher (Admin)</option>
                   <option value="student">Student</option>
@@ -832,7 +971,7 @@ export function UsersManager({
               placeholder={
                 "full_name,email,role,password,roll_number,department\nAnanya Rao,ananya@presently.edu,student,Presently@2026!#,CS2026-007,Computer Science"
               }
-              className="w-full rounded-xl border border-input bg-background/70 dark:bg-[#0E0E15] p-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full rounded-xl border border-input bg-background p-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
 
             {parsedCsv.length > 0 && (
@@ -971,7 +1110,7 @@ export function UsersManager({
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <BookOpenCheck className="h-5 w-5 text-[#4D7C0F] dark:text-[#C6F432]" />
+              <BookOpenCheck className="h-5 w-5 text-[#4D7C0F]" />
               <h2 className="font-heading text-lg font-semibold">
                 Teachers ({teachers.length})
               </h2>
@@ -993,9 +1132,12 @@ export function UsersManager({
               </CardContent>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {teachers.map(renderUserCard)}
-            </div>
+            <>
+              {renderUsersTable(teachers, false)}
+              <div className="md:hidden grid grid-cols-1 gap-3">
+                {teachers.map(renderUserCard)}
+              </div>
+            </>
           )}
         </section>
       )}
@@ -1027,9 +1169,12 @@ export function UsersManager({
               </CardContent>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {students.map(renderUserCard)}
-            </div>
+            <>
+              {renderUsersTable(students, true)}
+              <div className="md:hidden grid grid-cols-1 gap-3">
+                {students.map(renderUserCard)}
+              </div>
+            </>
           )}
         </section>
       )}
@@ -1043,11 +1188,27 @@ export function UsersManager({
               Master Admins ({admins.length})
             </h2>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {renderUsersTable(admins, false)}
+          <div className="md:hidden grid grid-cols-1 gap-3">
             {admins.map(renderUserCard)}
           </div>
         </section>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete user account?"
+        description={
+          pendingDelete
+            ? `Permanently delete ${pendingDelete.full_name} (${pendingDelete.email})? This removes their access and cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete Account"
+        destructive
+        busy={Boolean(pendingDelete && busyId === pendingDelete.id)}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmDeleteUser}
+      />
     </div>
   );
 }
