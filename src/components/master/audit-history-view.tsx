@@ -72,7 +72,7 @@ export function AuditHistoryView({ logs }: { logs: AuditLog[] }) {
           value={entityFilter}
           onChange={(e) => setEntityFilter(e.target.value)}
           aria-label="Filter by entity"
-          className="h-11 rounded-xl border border-input bg-card dark:bg-[#101018] px-3.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-11 rounded-full border border-input bg-white/75 dark:bg-[#0B1C1E]/80 px-4 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {entityTypes.map((et) => (
             <option key={et} value={et}>
@@ -86,7 +86,7 @@ export function AuditHistoryView({ logs }: { logs: AuditLog[] }) {
           value={actionFilter}
           onChange={(e) => setActionFilter(e.target.value)}
           aria-label="Filter by action"
-          className="h-11 rounded-xl border border-input bg-card dark:bg-[#101018] px-3.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-11 rounded-full border border-input bg-white/75 dark:bg-[#0B1C1E]/80 px-4 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <option value="all">All Actions</option>
           <option value="INSERT">INSERT</option>

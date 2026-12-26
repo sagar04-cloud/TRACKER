@@ -31,7 +31,7 @@ export function AttendanceCalendar({
   const latestDate = events[0]?.date ?? new Date().toISOString().slice(0, 10);
   const [cursor, setCursor] = React.useState(() => {
     const [y, m] = latestDate.split("-").map(Number);
-    return { year: y, month: m - 1 }; // 0-indexed month
+    return { year: y, month: m - 1 };
   });
   const [selectedDate, setSelectedDate] = React.useState<string>(latestDate);
 
@@ -106,10 +106,9 @@ export function AttendanceCalendar({
       </CardHeader>
 
       <CardContent className="space-y-5">
-        {/* Legend */}
         <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#C6F432]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 dark:bg-[#4ADE80]" />
             Present
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -117,12 +116,11 @@ export function AttendanceCalendar({
             Absent
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#F59E0B]" />
             Mixed day
           </span>
         </div>
 
-        {/* Calendar Grid */}
         <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
           {WEEKDAYS.map((day) => (
             <div
@@ -164,16 +162,16 @@ export function AttendanceCalendar({
                 key={dateStr}
                 type="button"
                 onClick={() => setSelectedDate(dateStr)}
-                className={`relative h-11 sm:h-12 rounded-xl border flex flex-col items-center justify-center text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+                className={`relative h-11 sm:h-12 rounded-2xl border flex flex-col items-center justify-center text-xs sm:text-sm font-medium transition-all cursor-pointer ${
                   isSelected
-                    ? "border-primary ring-2 ring-primary/30 bg-primary/15 text-foreground"
+                    ? "border-[#0B2C2E] bg-[#0B2C2E] text-white dark:border-[#2DD4BF] dark:bg-[#2DD4BF]/25 dark:text-white shadow-sm"
                     : dayKind === "present"
-                    ? "border-[#C6F432]/40 bg-[#C6F432]/12 text-foreground hover:border-[#C6F432]"
+                    ? "border-emerald-500/40 bg-emerald-500/12 text-foreground hover:border-emerald-500"
                     : dayKind === "absent"
                     ? "border-[#FF5C7A]/45 bg-[#FF5C7A]/12 text-foreground hover:border-[#FF5C7A]"
                     : dayKind === "mixed"
-                    ? "border-amber-400/45 bg-amber-400/12 text-foreground hover:border-amber-400"
-                    : "border-border/50 bg-background/40 text-muted-foreground hover:border-border"
+                    ? "border-[#F59E0B]/45 bg-[#F59E0B]/12 text-foreground hover:border-[#F59E0B]"
+                    : "border-border/50 bg-white/30 dark:bg-white/5 text-muted-foreground hover:border-border"
                 }`}
               >
                 <span>{day}</span>
@@ -181,10 +179,10 @@ export function AttendanceCalendar({
                   <span
                     className={`mt-0.5 h-1.5 w-1.5 rounded-full ${
                       dayKind === "present"
-                        ? "bg-[#5A8C00] dark:bg-[#C6F432]"
+                        ? "bg-emerald-500 dark:bg-[#4ADE80]"
                         : dayKind === "absent"
                         ? "bg-[#FF5C7A]"
-                        : "bg-amber-400"
+                        : "bg-[#F59E0B]"
                     }`}
                   />
                 )}
@@ -193,8 +191,7 @@ export function AttendanceCalendar({
           })}
         </div>
 
-        {/* Selected Day Breakdown */}
-        <div className="rounded-2xl border border-border bg-background/50 p-4 space-y-2.5">
+        <div className="rounded-2xl border border-border bg-white/45 dark:bg-white/8 p-4 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="font-heading text-sm font-semibold">
               {selectedDate}
@@ -213,7 +210,7 @@ export function AttendanceCalendar({
               {selectedDayEvents.map((ev, idx) => (
                 <div
                   key={`${ev.className}-${idx}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/70 px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-white/60 dark:bg-white/8 px-3.5 py-2.5"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">

@@ -9,7 +9,7 @@ export interface DemoUserSeed {
   department: string;
 }
 
-export const DEMO_PASSWORD = "Presently@2026";
+export const DEMO_PASSWORD = "Presently@2026!#";
 
 export const DEMO_USERS: DemoUserSeed[] = [
   {

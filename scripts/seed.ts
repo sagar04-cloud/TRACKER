@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { createClerkClient } from "@clerk/nextjs/server";
 import fs from "node:fs";
 import path from "node:path";
 import { DEMO_CLASSES, DEMO_SUBJECTS, DEMO_USERS } from "../src/lib/demo-data";
@@ -23,7 +24,6 @@ function loadEnvLocal() {
 function getRecentWeekdays(count: number): string[] {
   const dates: string[] = [];
   const cursor = new Date();
-  // Start from yesterday so today remains clean for live attendance marking tests
   cursor.setDate(cursor.getDate() - 1);
 
   while (dates.length < count) {
@@ -36,24 +36,35 @@ function getRecentWeekdays(count: number): string[] {
   return dates.reverse();
 }
 
-// Deterministic attendance pattern so students span Great (90%+), Good (75-89%), and Low (<75%)
-function shouldBePresent(studentEmail: string, classIndex: number, sessionIndex: number): boolean {
+function shouldBePresent(
+  studentEmail: string,
+  classIndex: number,
+  sessionIndex: number
+): boolean {
   switch (studentEmail) {
-    case "student1@presently.edu": // ~92-100% (Great)
+    case "student1@presently.edu":
       return !(classIndex === 0 && sessionIndex === 4);
-    case "student2@presently.edu": // ~83% (Good)
+    case "student2@presently.edu":
       return sessionIndex % 6 !== (classIndex + 1) % 6;
-    case "student3@presently.edu": // ~58% (Low)
+    case "student3@presently.edu":
       return sessionIndex % 5 !== 1 && sessionIndex % 3 !== 0;
-    case "student4@presently.edu": // ~92-100% (Great)
+    case "student4@presently.edu":
       return !(classIndex === 2 && sessionIndex === 7);
-    case "student5@presently.edu": // ~75-83% (Good)
+    case "student5@presently.edu":
       return sessionIndex % 4 !== 2;
-    case "student6@presently.edu": // ~67% in CS301 (Low), ~83% in MA202 (Good)
+    case "student6@presently.edu":
       return classIndex === 0 ? sessionIndex % 3 !== 0 : sessionIndex % 5 !== 2;
     default:
       return true;
   }
+}
+
+function splitName(fullName: string): { firstName: string; lastName?: string } {
+  const parts = fullName.trim().split(/\s+/);
+  return {
+    firstName: parts[0] || fullName,
+    lastName: parts.slice(1).join(" ") || undefined,
+  };
 }
 
 async function seed() {
@@ -62,68 +73,81 @@ async function seed() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  const clerkSecretKey = process.env.CLERK_SECRET_KEY;
 
   if (!url || !serviceKey) {
     console.error(
-      "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEY in .env.local"
+      "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local"
     );
+    process.exit(1);
+  }
+
+  if (!clerkSecretKey) {
+    console.error("Missing CLERK_SECRET_KEY in .env.local");
     process.exit(1);
   }
 
   const supabase = createClient(url, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+  const clerk = createClerkClient({ secretKey: clerkSecretKey });
 
-  console.log("Seeding Presently demo users...");
-  const { data: existingAuthUsers, error: listError } =
-    await supabase.auth.admin.listUsers({ perPage: 1000 });
-  if (listError) {
-    throw listError;
+  console.log("Seeding Presently demo users in Clerk & Supabase...");
+  const existingClerkList = await clerk.users.getUserList({ limit: 200 });
+  const clerkIdByEmail = new Map<string, string>();
+  for (const cu of existingClerkList.data) {
+    for (const addr of cu.emailAddresses) {
+      clerkIdByEmail.set(addr.emailAddress.toLowerCase(), cu.id);
+    }
   }
 
-  const userIdByEmail = new Map<string, string>();
-  for (const u of existingAuthUsers.users) {
-    if (u.email) userIdByEmail.set(u.email.toLowerCase(), u.id);
-  }
+  const profileIdByEmail = new Map<string, string>();
 
   for (const demoUser of DEMO_USERS) {
-    let userId = userIdByEmail.get(demoUser.email.toLowerCase());
-    if (!userId) {
-      const { data: created, error } = await supabase.auth.admin.createUser({
-        email: demoUser.email,
+    const emailLower = demoUser.email.toLowerCase();
+    let clerkUserId = clerkIdByEmail.get(emailLower);
+    const { firstName, lastName } = splitName(demoUser.fullName);
+
+    if (!clerkUserId) {
+      const created = await clerk.users.createUser({
+        emailAddress: [emailLower],
         password: demoUser.password,
-        email_confirm: true,
-        user_metadata: {
-          full_name: demoUser.fullName,
-          role: demoUser.role,
-        },
+        firstName,
+        lastName,
+        publicMetadata: { role: demoUser.role },
       });
-      if (error) throw error;
-      userId = created.user.id;
-      userIdByEmail.set(demoUser.email.toLowerCase(), userId);
-      console.log(`  Created auth user: ${demoUser.email} (${demoUser.role})`);
+      clerkUserId = created.id;
+      clerkIdByEmail.set(emailLower, clerkUserId);
+      console.log(`  Created Clerk user: ${demoUser.email} (${demoUser.role})`);
     } else {
-      const { error } = await supabase.auth.admin.updateUserById(userId, {
+      await clerk.users.updateUser(clerkUserId, {
+        firstName,
+        lastName,
         password: demoUser.password,
-        email_confirm: true,
+        publicMetadata: { role: demoUser.role },
       });
-      if (error) throw error;
-      console.log(`  Synced existing user: ${demoUser.email}`);
+      console.log(`  Synced Clerk user: ${demoUser.email}`);
     }
 
-    const { error: profileError } = await supabase.from("profiles").upsert(
-      {
-        id: userId,
-        email: demoUser.email,
-        full_name: demoUser.fullName,
-        role: demoUser.role,
-        roll_number: demoUser.rollNumber,
-        department: demoUser.department,
-        is_active: true,
-      },
-      { onConflict: "id" }
-    );
-    if (profileError) throw profileError;
+    const { data: profileRow, error: profileError } = await supabase
+      .from("profiles")
+      .upsert(
+        {
+          clerk_user_id: clerkUserId,
+          email: emailLower,
+          full_name: demoUser.fullName,
+          role: demoUser.role,
+          roll_number: demoUser.rollNumber,
+          department: demoUser.department,
+          is_active: true,
+        },
+        { onConflict: "email" }
+      )
+      .select("id")
+      .single();
+
+    if (profileError || !profileRow) throw profileError;
+    profileIdByEmail.set(emailLower, profileRow.id);
   }
 
   console.log("Seeding subjects...");
@@ -139,7 +163,12 @@ async function seed() {
   }
 
   console.log("Seeding classes, teacher assignments, and student enrollments...");
-  const classRecords: { id: string; name: string; teacherId: string; studentEmails: string[] }[] = [];
+  const classRecords: {
+    id: string;
+    name: string;
+    teacherId: string;
+    studentEmails: string[];
+  }[] = [];
 
   for (const cls of DEMO_CLASSES) {
     const subjectId = subjectIdByCode.get(cls.subjectCode);
@@ -162,7 +191,7 @@ async function seed() {
     if (classError) throw classError;
 
     for (const teacherEmail of cls.teacherEmails) {
-      const teacherId = userIdByEmail.get(teacherEmail);
+      const teacherId = profileIdByEmail.get(teacherEmail);
       if (!teacherId) continue;
       const { error } = await supabase
         .from("class_teachers")
@@ -174,7 +203,7 @@ async function seed() {
     }
 
     for (const studentEmail of cls.studentEmails) {
-      const studentId = userIdByEmail.get(studentEmail);
+      const studentId = profileIdByEmail.get(studentEmail);
       if (!studentId) continue;
       const { error } = await supabase
         .from("class_students")
@@ -188,7 +217,7 @@ async function seed() {
     classRecords.push({
       id: classRow.id,
       name: classRow.name,
-      teacherId: userIdByEmail.get(cls.teacherEmails[0])!,
+      teacherId: profileIdByEmail.get(cls.teacherEmails[0])!,
       studentEmails: cls.studentEmails,
     });
   }
@@ -216,7 +245,7 @@ async function seed() {
 
       const records = cls.studentEmails.map((email) => ({
         session_id: sessionRow.id,
-        student_id: userIdByEmail.get(email)!,
+        student_id: profileIdByEmail.get(email)!,
         status: shouldBePresent(email, cIdx, sIdx) ? "present" : "absent",
         marked_by: cls.teacherId,
       }));
@@ -229,7 +258,7 @@ async function seed() {
   }
 
   console.log("Seed complete!");
-  console.log("\nDemo Login Credentials (Password for all: Presently@2026):");
+  console.log("\nDemo Login Credentials (Password for all: Presently@2026!#):");
   console.log("  Master Admin : master@presently.edu");
   console.log("  Teacher 1    : teacher1@presently.edu");
   console.log("  Teacher 2    : teacher2@presently.edu");

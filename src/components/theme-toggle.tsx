@@ -21,7 +21,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
         variant="outline"
         size={compact ? "icon" : "sm"}
         aria-label="Toggle theme"
-        className="rounded-xl"
+        className="rounded-full"
       >
         <Moon className="h-4 w-4" />
       </Button>
@@ -37,17 +37,17 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
       size={compact ? "icon" : "sm"}
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      className="rounded-xl gap-2 transition-all duration-200 hover:border-primary/50"
+      className="rounded-full gap-2 transition-all duration-200"
     >
       {isDark ? (
         <>
-          <Sun className="h-4 w-4 text-[#C6F432]" />
-          {!compact && <span>Light</span>}
+          <Sun className="h-4 w-4 text-[#FBBF24]" />
+          {!compact && <span>Mist Light</span>}
         </>
       ) : (
         <>
-          <Moon className="h-4 w-4 text-[#7C5CFF]" />
-          {!compact && <span>Dark</span>}
+          <Moon className="h-4 w-4 text-[#0B2C2E]" />
+          {!compact && <span>Deep Teal</span>}
         </>
       )}
     </Button>

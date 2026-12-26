@@ -1,8 +1,6 @@
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { STUDENT_NAV } from "@/lib/navigation";
 import type { AttendanceStatus } from "@/types/database";
-import { AppShell } from "@/components/app-shell";
 import {
   StudentDashboard,
   type SubjectScoreCardData,
@@ -54,7 +52,6 @@ export default async function StudentOverviewPage() {
       .eq("student_id", profile.id),
   ]);
 
-  // Seed subject map from enrolled classes so subjects with 0 sessions still render
   const subjectStats = new Map<
     string,
     { code: string; name: string; held: number; present: number; absent: number }
@@ -135,20 +132,18 @@ export default async function StudentOverviewPage() {
     totalHeld > 0 ? Math.round((totalPresent / totalHeld) * 100) : 0;
 
   return (
-    <AppShell profile={profile} navItems={STUDENT_NAV}>
-      <StudentDashboard
-        fullName={profile.full_name}
-        rollNumber={profile.roll_number}
-        department={profile.department}
-        overall={{
-          held: totalHeld,
-          present: totalPresent,
-          absent: totalAbsent,
-          percentage: overallPct,
-        }}
-        subjects={subjects}
-        events={events}
-      />
-    </AppShell>
+    <StudentDashboard
+      fullName={profile.full_name}
+      rollNumber={profile.roll_number}
+      department={profile.department}
+      overall={{
+        held: totalHeld,
+        present: totalPresent,
+        absent: totalAbsent,
+        percentage: overallPct,
+      }}
+      subjects={subjects}
+      events={events}
+    />
   );
 }

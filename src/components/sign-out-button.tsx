@@ -1,22 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useClerk } from "@clerk/nextjs";
 import { LogOut, Loader2 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 
 export function SignOutButton({ compact = false }: { compact?: boolean }) {
-  const router = useRouter();
+  const { signOut } = useClerk();
   const [loading, setLoading] = React.useState(false);
 
   async function handleSignOut() {
     setLoading(true);
     try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-      router.replace("/login");
-      router.refresh();
+      await signOut({ redirectUrl: "/login" });
     } finally {
       setLoading(false);
     }
@@ -30,7 +26,7 @@ export function SignOutButton({ compact = false }: { compact?: boolean }) {
       onClick={handleSignOut}
       disabled={loading}
       aria-label="Sign out"
-      className="rounded-xl gap-2 hover:border-destructive/50 hover:text-destructive"
+      className="rounded-full gap-2 hover:border-destructive/50 hover:text-destructive"
     >
       {loading ? (
         <Loader2 className="h-4 w-4 animate-spin" />

@@ -1,8 +1,6 @@
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { MASTER_NAV } from "@/lib/navigation";
 import type { ClassEntity, Profile, Subject } from "@/types/database";
-import { AppShell } from "@/components/app-shell";
 import {
   AcademicsManager,
   type ClassStudentLink,
@@ -10,7 +8,7 @@ import {
 } from "@/components/master/academics-manager";
 
 export default async function MasterAcademicsPage() {
-  const profile = await requireRole("master_admin");
+  await requireRole("master_admin");
   const supabase = await createClient();
 
   const [subjectsRes, classesRes, profilesRes, teachersLinkRes, studentsLinkRes] =
@@ -32,15 +30,13 @@ export default async function MasterAcademicsPage() {
   const students = allProfiles.filter((p) => p.role === "student");
 
   return (
-    <AppShell profile={profile} navItems={MASTER_NAV}>
-      <AcademicsManager
-        initialSubjects={(subjectsRes.data ?? []) as Subject[]}
-        initialClasses={(classesRes.data ?? []) as ClassEntity[]}
-        teachers={teachers}
-        students={students}
-        initialClassTeachers={(teachersLinkRes.data ?? []) as ClassTeacherLink[]}
-        initialClassStudents={(studentsLinkRes.data ?? []) as ClassStudentLink[]}
-      />
-    </AppShell>
+    <AcademicsManager
+      initialSubjects={(subjectsRes.data ?? []) as Subject[]}
+      initialClasses={(classesRes.data ?? []) as ClassEntity[]}
+      teachers={teachers}
+      students={students}
+      initialClassTeachers={(teachersLinkRes.data ?? []) as ClassTeacherLink[]}
+      initialClassStudents={(studentsLinkRes.data ?? []) as ClassStudentLink[]}
+    />
   );
 }

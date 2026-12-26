@@ -13,9 +13,9 @@ export function getAttendanceGrade(percentage: number): {
       grade: "great",
       label: "Great",
       badgeVariant: "lime",
-      textClass: "text-[#5A8C00] dark:text-[#C6F432]",
-      barClass: "bg-[#84CC16] dark:bg-[#C6F432]",
-      ringColor: "#C6F432",
+      textClass: "text-emerald-700 dark:text-[#4ADE80]",
+      barClass: "bg-emerald-500 dark:bg-[#4ADE80]",
+      ringColor: "#22C55E",
     };
   }
   if (percentage >= 75) {
@@ -23,22 +23,24 @@ export function getAttendanceGrade(percentage: number): {
       grade: "good",
       label: "Good",
       badgeVariant: "amber",
-      textClass: "text-amber-600 dark:text-amber-400",
-      barClass: "bg-amber-500",
-      ringColor: "#F5A623",
+      textClass: "text-amber-700 dark:text-[#FBBF24]",
+      barClass: "bg-[#F59E0B]",
+      ringColor: "#F59E0B",
     };
   }
   return {
     grade: "low",
     label: "Low",
     badgeVariant: "red",
-    textClass: "text-[#E11D48] dark:text-[#FF5C7A]",
+    textClass: "text-[#be123c] dark:text-[#FF5C7A]",
     barClass: "bg-[#FF5C7A]",
     ringColor: "#FF5C7A",
   };
 }
 
-export function escapeCsvCell(value: string | number | null | undefined): string {
+export function escapeCsvCell(
+  value: string | number | null | undefined
+): string {
   const str = String(value ?? "");
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
@@ -46,7 +48,11 @@ export function escapeCsvCell(value: string | number | null | undefined): string
   return str;
 }
 
-export function downloadCsv(filename: string, headers: string[], rows: (string | number | null | undefined)[][]) {
+export function downloadCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number | null | undefined)[][]
+) {
   const lines = [
     headers.map(escapeCsvCell).join(","),
     ...rows.map((row) => row.map(escapeCsvCell).join(",")),

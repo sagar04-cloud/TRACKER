@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
+import { clerkClient } from "@clerk/nextjs/server";
 import { requireMasterAdminApi } from "@/lib/master-auth";
-import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
-import type { UserRole } from "@/types/database";
+import type { Profile, UserRole } from "@/types/database";
 
 const VALID_ROLES: UserRole[] = ["master_admin", "teacher", "student"];
 
@@ -14,13 +14,20 @@ interface CsvUserInput {
   department?: string | null;
 }
 
+function splitName(fullName: string): { firstName: string; lastName?: string } {
+  const parts = fullName.trim().split(/\s+/);
+  const firstName = parts[0] || fullName;
+  const lastName = parts.slice(1).join(" ") || undefined;
+  return { firstName, lastName };
+}
+
 export async function POST(request: Request) {
   const auth = await requireMasterAdminApi();
   if (!auth.ok) return auth.response;
 
-  if (!isAdminConfigured()) {
+  if (!process.env.CLERK_SECRET_KEY) {
     return NextResponse.json(
-      { error: "Server admin key (SUPABASE_SERVICE_ROLE_KEY) is not configured." },
+      { error: "CLERK_SECRET_KEY is not configured." },
       { status: 500 }
     );
   }
@@ -42,23 +49,28 @@ export async function POST(request: Request) {
     );
   }
 
-  const admin = createAdminClient();
+  const clerk = await clerkClient();
   const results: {
     email: string;
     status: "created" | "skipped" | "error";
     message: string;
   }[] = [];
-  const createdProfiles = [];
+  const createdProfiles: Profile[] = [];
 
   for (const row of rows) {
     const email = String(row.email ?? "").trim().toLowerCase();
     const fullName = String(row.full_name ?? "").trim();
     const role = String(row.role ?? "").trim().toLowerCase() as UserRole;
-    const password = String(row.password ?? "").trim() || "Presently@2026";
+    const password = String(row.password ?? "").trim() || "Presently@2026!#";
     const rollNumber = row.roll_number ? String(row.roll_number).trim() : null;
     const department = row.department ? String(row.department).trim() : null;
 
-    if (!email || !email.includes("@") || !fullName || !VALID_ROLES.includes(role)) {
+    if (
+      !email ||
+      !email.includes("@") ||
+      !fullName ||
+      !VALID_ROLES.includes(role)
+    ) {
       results.push({
         email: email || "(blank)",
         status: "error",
@@ -76,7 +88,6 @@ export async function POST(request: Request) {
       continue;
     }
 
-    // Check if profile already exists
     const { data: existing } = await auth.supabase
       .from("profiles")
       .select("id")
@@ -92,19 +103,23 @@ export async function POST(request: Request) {
       continue;
     }
 
-    const { data: created, error: createError } =
-      await admin.auth.admin.createUser({
-        email,
+    const { firstName, lastName } = splitName(fullName);
+    let clerkUserId: string;
+    try {
+      const clerkUser = await clerk.users.createUser({
+        emailAddress: [email],
         password,
-        email_confirm: true,
-        user_metadata: { full_name: fullName, role },
+        firstName,
+        lastName,
+        publicMetadata: { role },
       });
-
-    if (createError || !created.user) {
+      clerkUserId = clerkUser.id;
+    } catch (err) {
       results.push({
         email,
         status: "error",
-        message: createError?.message ?? "Auth creation failed.",
+        message:
+          err instanceof Error ? err.message : "Clerk creation failed.",
       });
       continue;
     }
@@ -112,7 +127,7 @@ export async function POST(request: Request) {
     const { data: createdProfile, error: profileError } = await auth.supabase
       .from("profiles")
       .insert({
-        id: created.user.id,
+        clerk_user_id: clerkUserId,
         email,
         full_name: fullName,
         role,
@@ -124,7 +139,7 @@ export async function POST(request: Request) {
       .single();
 
     if (profileError || !createdProfile) {
-      await admin.auth.admin.deleteUser(created.user.id);
+      await clerk.users.deleteUser(clerkUserId).catch(() => null);
       results.push({
         email,
         status: "error",
@@ -133,7 +148,7 @@ export async function POST(request: Request) {
       continue;
     }
 
-    createdProfiles.push(createdProfile);
+    createdProfiles.push(createdProfile as Profile);
     results.push({
       email,
       status: "created",

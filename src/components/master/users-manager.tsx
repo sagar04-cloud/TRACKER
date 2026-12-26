@@ -98,7 +98,7 @@ function parseUsersCsv(text: string): ParsedCsvRow[] {
     const full_name = get("full_name", 0);
     const email = get("email", 1).toLowerCase();
     const role = get("role", 2).toLowerCase();
-    const password = get("password", 3) || "Presently@2026";
+    const password = get("password", 3) || "Presently@2026!#";
     const roll_number = get("roll_number", 4);
     const department = get("department", 5);
 
@@ -418,7 +418,7 @@ export function UsersManager({
           "Ananya Rao",
           "ananya.rao@presently.edu",
           "student",
-          "Presently@2026",
+          "Presently@2026!#",
           "CS2026-007",
           "Computer Science",
         ],
@@ -426,7 +426,7 @@ export function UsersManager({
           "Prof. Vikram Singh",
           "vikram.singh@presently.edu",
           "teacher",
-          "Presently@2026",
+          "Presently@2026!#",
           "",
           "Computer Science",
         ],
@@ -485,7 +485,7 @@ export function UsersManager({
                   classes.map((cname) => (
                     <span
                       key={cname}
-                      className="text-[11px] rounded-md border border-border bg-background/70 dark:bg-[#101018] px-2 py-0.5 text-muted-foreground"
+                      className="text-[11px] rounded-full border border-border bg-white/50 dark:bg-white/8 px-2.5 py-0.5 text-muted-foreground"
                     >
                       {cname}
                     </span>
@@ -529,9 +529,9 @@ export function UsersManager({
                   title={u.is_active ? "Deactivate" : "Activate"}
                 >
                   {u.is_active ? (
-                    <UserX className="h-4 w-4 text-amber-400" />
+                    <UserX className="h-4 w-4 text-amber-500 dark:text-amber-400" />
                   ) : (
-                    <UserCheck className="h-4 w-4 text-[#C6F432]" />
+                    <UserCheck className="h-4 w-4 text-emerald-700 dark:text-[#4ADE80]" />
                   )}
                 </Button>
                 <Button
@@ -599,8 +599,8 @@ export function UsersManager({
           role="status"
           className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${
             banner.type === "success"
-              ? "border-[#C6F432]/40 bg-[#C6F432]/10 text-[#4e7400] dark:text-[#C6F432]"
-              : "border-[#FF5C7A]/40 bg-[#FF5C7A]/10 text-[#e11d48] dark:text-[#FF5C7A]"
+              ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-[#4ADE80]"
+              : "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-[#be123c] dark:text-[#FF7A93]"
           }`}
         >
           <div className="flex items-center gap-2">
@@ -692,7 +692,7 @@ export function UsersManager({
                   name="role"
                   value={role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="flex h-11 w-full rounded-xl border border-input bg-background/85 dark:bg-[#101018] px-3.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex h-11 w-full rounded-full border border-input bg-white/75 dark:bg-[#0B1C1E]/80 px-4 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="teacher">Teacher (Admin)</option>
                   <option value="student">Student</option>
@@ -830,9 +830,9 @@ export function UsersManager({
                 setImportSummary(null);
               }}
               placeholder={
-                "full_name,email,role,password,roll_number,department\nAnanya Rao,ananya@presently.edu,student,Presently@2026,CS2026-007,Computer Science"
+                "full_name,email,role,password,roll_number,department\nAnanya Rao,ananya@presently.edu,student,Presently@2026!#,CS2026-007,Computer Science"
               }
-              className="w-full rounded-xl border border-input bg-background/85 dark:bg-[#101018] p-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full rounded-2xl border border-input bg-white/75 dark:bg-[#0B1C1E]/80 p-3.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
 
             {parsedCsv.length > 0 && (
@@ -941,10 +941,10 @@ export function UsersManager({
               key={item.key}
               type="button"
               onClick={() => setTab(item.key)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-medium transition-all cursor-pointer ${
+              className={`rounded-full px-4 py-2 text-xs font-medium transition-all cursor-pointer ${
                 tab === item.key
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                  ? "bg-[#0B2C2E] text-white dark:bg-white dark:text-[#0B2C2E] shadow-sm font-semibold"
+                  : "bg-white/55 dark:bg-white/8 border border-border text-muted-foreground hover:text-foreground"
               }`}
             >
               {item.label}
@@ -971,7 +971,7 @@ export function UsersManager({
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <BookOpenCheck className="h-5 w-5 text-[#5A8C00] dark:text-[#C6F432]" />
+              <BookOpenCheck className="h-5 w-5 text-emerald-700 dark:text-[#4ADE80]" />
               <h2 className="font-heading text-lg font-semibold">
                 Teachers ({teachers.length})
               </h2>
