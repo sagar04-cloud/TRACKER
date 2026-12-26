@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/card";
 
 export interface StudentSessionEvent {
-  date: string; // YYYY-MM-DD
+  date: string;
   subjectCode: string;
   subjectName: string;
   className: string;
@@ -76,7 +76,7 @@ export function AttendanceCalendar({
             Attendance Calendar
           </CardTitle>
           <CardDescription>
-            Tap any highlighted date to inspect present and absent classes.
+            Select any date to view your class-by-class attendance status.
           </CardDescription>
         </div>
 
@@ -105,121 +105,124 @@ export function AttendanceCalendar({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-5">
-        <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 dark:bg-[#4ADE80]" />
-            Present
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#FF5C7A]" />
-            Absent
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#F59E0B]" />
-            Mixed day
-          </span>
-        </div>
-
-        <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-          {WEEKDAYS.map((day) => (
-            <div
-              key={day}
-              className="text-center text-[11px] font-medium text-muted-foreground py-1"
-            >
-              {day}
-            </div>
-          ))}
-
-          {cells.map((day, idx) => {
-            if (day === null) {
-              return <div key={`empty-${idx}`} className="h-11 sm:h-12" />;
-            }
-
-            const dateStr = `${cursor.year}-${String(cursor.month + 1).padStart(
-              2,
-              "0"
-            )}-${String(day).padStart(2, "0")}`;
-            const dayEvents = eventsByDate.get(dateStr) ?? [];
-            const hasEvents = dayEvents.length > 0;
-            const presentCount = dayEvents.filter(
-              (e) => e.status === "present"
-            ).length;
-            const absentCount = dayEvents.length - presentCount;
-
-            const dayKind = !hasEvents
-              ? "none"
-              : absentCount === 0
-              ? "present"
-              : presentCount === 0
-              ? "absent"
-              : "mixed";
-
-            const isSelected = selectedDate === dateStr;
-
-            return (
-              <button
-                key={dateStr}
-                type="button"
-                onClick={() => setSelectedDate(dateStr)}
-                className={`relative h-11 sm:h-12 rounded-2xl border flex flex-col items-center justify-center text-xs sm:text-sm font-medium transition-all cursor-pointer ${
-                  isSelected
-                    ? "border-[#0B2C2E] bg-[#0B2C2E] text-white dark:border-[#2DD4BF] dark:bg-[#2DD4BF]/25 dark:text-white shadow-sm"
-                    : dayKind === "present"
-                    ? "border-emerald-500/40 bg-emerald-500/12 text-foreground hover:border-emerald-500"
-                    : dayKind === "absent"
-                    ? "border-[#FF5C7A]/45 bg-[#FF5C7A]/12 text-foreground hover:border-[#FF5C7A]"
-                    : dayKind === "mixed"
-                    ? "border-[#F59E0B]/45 bg-[#F59E0B]/12 text-foreground hover:border-[#F59E0B]"
-                    : "border-border/50 bg-white/30 dark:bg-white/5 text-muted-foreground hover:border-border"
-                }`}
-              >
-                <span>{day}</span>
-                {hasEvents && (
-                  <span
-                    className={`mt-0.5 h-1.5 w-1.5 rounded-full ${
-                      dayKind === "present"
-                        ? "bg-emerald-500 dark:bg-[#4ADE80]"
-                        : dayKind === "absent"
-                        ? "bg-[#FF5C7A]"
-                        : "bg-[#F59E0B]"
-                    }`}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="rounded-2xl border border-border bg-white/45 dark:bg-white/8 p-4 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="font-heading text-sm font-semibold">
-              {selectedDate}
+      <CardContent className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 space-y-3">
+          <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#65A30D] dark:bg-[#C6F432]" />
+              Present
             </span>
-            <span className="text-xs text-muted-foreground">
-              {selectedDayEvents.length} session(s)
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FF5C7A]" />
+              Absent
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#F5A623]" />
+              Mixed
             </span>
           </div>
 
+          <div className="grid grid-cols-7 gap-1.5">
+            {WEEKDAYS.map((day) => (
+              <div
+                key={day}
+                className="text-center text-[11px] font-medium text-muted-foreground py-1"
+              >
+                {day}
+              </div>
+            ))}
+
+            {cells.map((day, idx) => {
+              if (day === null) {
+                return <div key={`empty-${idx}`} className="h-10 sm:h-11" />;
+              }
+
+              const dateStr = `${cursor.year}-${String(
+                cursor.month + 1
+              ).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+              const dayEvents = eventsByDate.get(dateStr) ?? [];
+              const hasEvents = dayEvents.length > 0;
+              const presentCount = dayEvents.filter(
+                (e) => e.status === "present"
+              ).length;
+              const absentCount = dayEvents.length - presentCount;
+
+              const dayKind = !hasEvents
+                ? "none"
+                : absentCount === 0
+                ? "present"
+                : presentCount === 0
+                ? "absent"
+                : "mixed";
+
+              const isSelected = selectedDate === dateStr;
+
+              return (
+                <button
+                  key={dateStr}
+                  type="button"
+                  onClick={() => setSelectedDate(dateStr)}
+                  className={`relative h-10 sm:h-11 rounded-xl border flex flex-col items-center justify-center text-xs font-medium transition-all cursor-pointer ${
+                    isSelected
+                      ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                      : dayKind === "present"
+                      ? "border-[#65a30d]/35 dark:border-[#C6F432]/35 bg-[#C6F432]/12 text-foreground hover:border-[#C6F432]"
+                      : dayKind === "absent"
+                      ? "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-foreground hover:border-[#FF5C7A]"
+                      : dayKind === "mixed"
+                      ? "border-[#F5A623]/40 bg-[#F5A623]/12 text-foreground hover:border-[#F5A623]"
+                      : "border-border/60 bg-background/50 dark:bg-[#0E0E15] text-muted-foreground hover:border-border"
+                  }`}
+                >
+                  <span>{day}</span>
+                  {hasEvents && (
+                    <span
+                      className={`mt-0.5 h-1.5 w-1.5 rounded-full ${
+                        isSelected
+                          ? "bg-white"
+                          : dayKind === "present"
+                          ? "bg-[#65A30D] dark:bg-[#C6F432]"
+                          : dayKind === "absent"
+                          ? "bg-[#FF5C7A]"
+                          : "bg-[#F5A623]"
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 rounded-xl border border-border bg-background/70 dark:bg-[#0E0E15] p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between border-b border-border pb-2.5">
+            <span className="font-heading text-sm font-semibold">
+              {selectedDate}
+            </span>
+            <Badge variant="secondary">
+              {selectedDayEvents.length} session(s)
+            </Badge>
+          </div>
+
           {selectedDayEvents.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              No attendance sessions recorded on this day.
+            <p className="text-xs text-muted-foreground py-6 text-center">
+              No attendance sessions recorded on this date.
             </p>
           ) : (
             <div className="space-y-2">
               {selectedDayEvents.map((ev, idx) => (
                 <div
                   key={`${ev.className}-${idx}`}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-white/60 dark:bg-white/8 px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2.5"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <Badge variant="secondary">{ev.subjectCode}</Badge>
-                      <span className="text-sm font-medium truncate">
+                      <span className="text-xs font-semibold truncate">
                         {ev.subjectName}
                       </span>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                    <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
                       {ev.className}
                     </p>
                   </div>

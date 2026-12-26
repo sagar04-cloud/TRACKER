@@ -4,61 +4,55 @@
 
 :root {
   color-scheme: light;
-  --background: #c8d6d4;
-  --foreground: #0a2426;
-  --card: rgba(255, 255, 255, 0.58);
-  --card-solid: #eef3f2;
-  --card-foreground: #0a2426;
-  --popover: #f4f8f7;
-  --popover-foreground: #0a2426;
-  --primary: #0b2c2e;
+  --background: #f5f6fb;
+  --foreground: #12121d;
+  --card: #ffffff;
+  --card-elevated: #f0f1f8;
+  --card-foreground: #12121d;
+  --popover: #ffffff;
+  --popover-foreground: #12121d;
+  --primary: #6b4eff;
   --primary-foreground: #ffffff;
-  --secondary: rgba(255, 255, 255, 0.48);
-  --secondary-foreground: #0e2e30;
-  --muted: rgba(11, 44, 46, 0.08);
-  --muted-foreground: #3c585a;
-  --accent: rgba(11, 44, 46, 0.12);
-  --accent-foreground: #0b2c2e;
+  --secondary: #eceef7;
+  --secondary-foreground: #1f1f33;
+  --muted: #eceef7;
+  --muted-foreground: #5e6078;
+  --accent: #ede9fe;
+  --accent-foreground: #3b1fa8;
   --destructive: #e11d48;
   --destructive-foreground: #ffffff;
-  --lime: #15803d;
-  --lime-surface: rgba(34, 197, 94, 0.18);
-  --border: rgba(255, 255, 255, 0.52);
-  --input: rgba(255, 255, 255, 0.65);
-  --ring: #0b2c2e;
-  --radius: 1.5rem;
-  --canvas-gradient: radial-gradient(circle at 15% 10%, #eef4f3 0%, transparent 45%),
-    radial-gradient(circle at 85% 20%, #9ab4b2 0%, transparent 50%),
-    linear-gradient(155deg, #dce6e5 0%, #94aeac 52%, #5c7a79 100%);
+  --lime: #4d7c0f;
+  --lime-surface: rgba(132, 204, 22, 0.16);
+  --border: #e3e5f0;
+  --input: #d6d9e8;
+  --ring: #6b4eff;
+  --radius: 1rem;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #0a181a;
-  --foreground: #f1f7f6;
-  --card: rgba(24, 52, 55, 0.62);
-  --card-solid: #152e31;
-  --card-foreground: #f1f7f6;
-  --popover: #142c2f;
-  --popover-foreground: #f1f7f6;
-  --primary: #2dd4bf;
-  --primary-foreground: #062022;
-  --secondary: rgba(255, 255, 255, 0.09);
-  --secondary-foreground: #e6f2f0;
-  --muted: rgba(255, 255, 255, 0.07);
-  --muted-foreground: #9cb8b6;
-  --accent: rgba(45, 212, 191, 0.16);
-  --accent-foreground: #ccfbf1;
+  --background: #0b0b12;
+  --foreground: #e8e6f3;
+  --card: #15151f;
+  --card-elevated: #1c1c29;
+  --card-foreground: #e8e6f3;
+  --popover: #191926;
+  --popover-foreground: #e8e6f3;
+  --primary: #7c5cff;
+  --primary-foreground: #ffffff;
+  --secondary: #1e1e2b;
+  --secondary-foreground: #e4e1ec;
+  --muted: #1a1a26;
+  --muted-foreground: #9491a8;
+  --accent: #262044;
+  --accent-foreground: #d8d0ff;
   --destructive: #ff5c7a;
   --destructive-foreground: #ffffff;
-  --lime: #4ade80;
-  --lime-surface: rgba(74, 222, 128, 0.16);
-  --border: rgba(255, 255, 255, 0.14);
-  --input: rgba(255, 255, 255, 0.16);
-  --ring: #2dd4bf;
-  --canvas-gradient: radial-gradient(circle at 18% 8%, rgba(71, 125, 123, 0.42) 0%, transparent 48%),
-    radial-gradient(circle at 86% 24%, rgba(35, 88, 90, 0.45) 0%, transparent 52%),
-    linear-gradient(155deg, #163033 0%, #0d2022 48%, #071214 100%);
+  --lime: #c6f432;
+  --lime-surface: rgba(198, 244, 50, 0.13);
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: #7c5cff;
 }
 
 @theme inline {
@@ -85,8 +79,8 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
   --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 6px);
-  --radius-sm: calc(var(--radius) - 10px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-sm: calc(var(--radius) - 8px);
 }
 
 * {
@@ -98,10 +92,10 @@ html {
 }
 
 body {
-  background: var(--canvas-gradient);
+  background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  transition: color 200ms ease;
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
 h1,
@@ -121,7 +115,7 @@ select option {
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -130,5 +124,5 @@ select option {
 }
 
 .animate-fade-up {
-  animation: fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-up 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

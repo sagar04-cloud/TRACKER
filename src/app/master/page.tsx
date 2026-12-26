@@ -29,7 +29,7 @@ export default async function MasterOverviewPage() {
       .from("audit_logs")
       .select("id, actor_name, action, entity_type, summary, created_at")
       .order("created_at", { ascending: false })
-      .limit(8),
+      .limit(6),
   ]);
 
   let teachersCount = 0;
@@ -55,7 +55,6 @@ export default async function MasterOverviewPage() {
     sessionsCount = d.sessions ?? 0;
     overallPct = d.overall_pct ?? 0;
   } else {
-    // Graceful fallback if 003_clerk_auth.sql RPC hasn't been applied yet
     const [tRes, sRes, subRes, clsRes, sessRes, recRes] = await Promise.all([
       supabase
         .from("profiles")
@@ -90,7 +89,7 @@ export default async function MasterOverviewPage() {
       value: `${overallPct}%`,
       accent:
         overallPct >= 90
-          ? "text-emerald-700 dark:text-[#4ADE80]"
+          ? "text-[#4D7C0F] dark:text-[#C6F432]"
           : overallPct >= 75
           ? "text-amber-700 dark:text-[#FBBF24]"
           : "text-[#be123c] dark:text-[#FF5C7A]",
@@ -99,11 +98,15 @@ export default async function MasterOverviewPage() {
     {
       label: "Students",
       value: studentsCount,
-      accent: "text-emerald-700 dark:text-[#4ADE80]",
+      accent: "text-[#4D7C0F] dark:text-[#C6F432]",
     },
     { label: "Subjects", value: subjectsCount, accent: "text-foreground" },
     { label: "Classes", value: classesCount, accent: "text-foreground" },
-    { label: "Sessions Held", value: sessionsCount, accent: "text-primary" },
+    {
+      label: "Sessions Held",
+      value: sessionsCount,
+      accent: "text-primary",
+    },
   ];
 
   const quickActions = [
@@ -112,15 +115,16 @@ export default async function MasterOverviewPage() {
       desc: "Create teacher accounts, update details, or reset passwords.",
       href: "/master/users?tab=teachers&action=add",
       Icon: UserPlus,
-      iconBg: "bg-emerald-500/15 border-emerald-500/35",
-      accent: "text-emerald-700 dark:text-[#4ADE80]",
+      iconBg:
+        "bg-[#C6F432]/15 border-[#65a30d]/30 dark:border-[#C6F432]/30",
+      accent: "text-[#4D7C0F] dark:text-[#C6F432]",
     },
     {
       title: "Add & Modify Students",
       desc: "Create student accounts, edit roll numbers, or import CSV.",
       href: "/master/users?tab=students&action=add",
       Icon: GraduationCap,
-      iconBg: "bg-primary/15 border-primary/35",
+      iconBg: "bg-primary/15 border-primary/30",
       accent: "text-primary",
     },
     {
@@ -128,7 +132,7 @@ export default async function MasterOverviewPage() {
       desc: "Pick which teacher goes to which class and enroll students.",
       href: "/master/academics",
       Icon: BookOpen,
-      iconBg: "bg-primary/15 border-primary/35",
+      iconBg: "bg-primary/15 border-primary/30",
       accent: "text-primary",
     },
     {
@@ -136,11 +140,12 @@ export default async function MasterOverviewPage() {
       desc: "Inspect campus-wide attendance & low-attendance alerts.",
       href: "/master/reports",
       Icon: BarChart3,
-      iconBg: "bg-emerald-500/15 border-emerald-500/35",
-      accent: "text-emerald-700 dark:text-[#4ADE80]",
+      iconBg:
+        "bg-[#C6F432]/15 border-[#65a30d]/30 dark:border-[#C6F432]/30",
+      accent: "text-[#4D7C0F] dark:text-[#C6F432]",
     },
     {
-      title: "Teachers & Students Directory",
+      title: "User Directory & CSV",
       desc: "Search all faculty & student accounts or bulk import CSV.",
       href: "/master/users",
       Icon: Users,
@@ -153,7 +158,7 @@ export default async function MasterOverviewPage() {
       href: "/master/history",
       Icon: History,
       iconBg: "bg-amber-500/15 border-amber-500/30",
-      accent: "text-amber-500 dark:text-amber-400",
+      accent: "text-amber-700 dark:text-[#FBBF24]",
     },
   ];
 
@@ -161,30 +166,32 @@ export default async function MasterOverviewPage() {
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="space-y-1">
+        <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="font-heading text-2xl sm:text-3xl font-bold">
-              Welcome, {firstName}!
+              Welcome, {firstName}
             </h1>
             <Badge>Master Admin</Badge>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Manage teachers, students, class assignments, reports, and audit
-            logs.
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Institution overview, user provisioning, class assignments, and audit
+            history.
           </p>
         </div>
+
         <div className="flex flex-wrap gap-2">
           <Link
             href="/master/users?tab=teachers&action=add"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0B2C2E] text-white dark:bg-[#4ADE80] dark:text-[#062022] px-4 py-2 text-xs font-semibold hover:opacity-90 transition-opacity shadow-sm"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C6F432] text-[#0B0B12] px-4 py-2 text-xs font-semibold hover:bg-[#b8e625] transition-colors shadow-[0_6px_18px_-6px_rgba(198,244,50,0.45)]"
           >
             <UserPlus className="h-3.5 w-3.5" />
             Add Teacher
           </Link>
           <Link
             href="/master/users?tab=students&action=add"
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white/65 dark:bg-white/12 px-4 py-2 text-xs font-semibold hover:bg-white/85 dark:hover:bg-white/20 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:bg-primary/90 transition-colors shadow-[0_6px_18px_-6px_rgba(124,92,255,0.5)]"
           >
             <GraduationCap className="h-3.5 w-3.5" />
             Add Student
@@ -192,6 +199,7 @@ export default async function MasterOverviewPage() {
         </div>
       </div>
 
+      {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {stats.map((item) => (
           <Card key={item.label} className="hover:border-primary/40">
@@ -211,81 +219,89 @@ export default async function MasterOverviewPage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {quickActions.map((act) => {
-          const Icon = act.Icon;
-          return (
-            <Link key={act.href} href={act.href} className="group">
-              <Card className="h-full hover:border-primary/50 hover:shadow-[0_12px_32px_-14px_rgba(11,44,46,0.35)]">
-                <CardContent className="p-5 flex items-center justify-between gap-3">
-                  <div className="flex items-start gap-3.5">
-                    <div
-                      className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${act.iconBg}`}
-                    >
-                      <Icon className={`h-5 w-5 ${act.accent}`} />
+      {/* Balanced 2-Column Bento Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {quickActions.map((act) => {
+            const Icon = act.Icon;
+            return (
+              <Link key={act.href} href={act.href} className="group">
+                <Card className="h-full hover:border-primary/50">
+                  <CardContent className="p-4.5 flex items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${act.iconBg}`}
+                      >
+                        <Icon className={`h-5 w-5 ${act.accent}`} />
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="font-heading font-semibold text-sm group-hover:text-primary transition-colors">
+                          {act.title}
+                        </h2>
+                        <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                          {act.desc}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h2 className="font-heading font-semibold text-sm sm:text-base group-hover:text-primary transition-colors">
-                        {act.title}
-                      </h2>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {act.desc}
-                      </p>
-                    </div>
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
-                </CardContent>
-              </Card>
-            </Link>
-          );
-        })}
-      </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Recent Audit History</CardTitle>
-            <CardDescription>
-              Latest database mutations captured by Postgres audit triggers.
-            </CardDescription>
-          </div>
-          <Link
-            href="/master/history"
-            className="text-xs font-medium text-primary hover:underline"
-          >
-            View full log →
-          </Link>
-        </CardHeader>
-        <CardContent>
-          {recentLogs.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No audit events recorded yet.
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {recentLogs.map((log) => (
-                <li
-                  key={log.id}
-                  className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">
+        <Card className="lg:col-span-5">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 border-b border-border">
+            <div>
+              <CardTitle>Recent Audit History</CardTitle>
+              <CardDescription>Live database mutations</CardDescription>
+            </div>
+            <Link
+              href="/master/history"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              View all →
+            </Link>
+          </CardHeader>
+          <CardContent className="pt-2">
+            {recentLogs.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-6 text-center">
+                No audit events recorded yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {recentLogs.map((log) => (
+                  <li key={log.id} className="py-3 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge
+                        variant={
+                          log.action === "INSERT"
+                            ? "lime"
+                            : log.action === "UPDATE"
+                            ? "amber"
+                            : "red"
+                        }
+                      >
+                        {log.action}
+                      </Badge>
+                      <span className="text-[11px] text-muted-foreground">
+                        {new Date(log.created_at).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm font-medium leading-snug">
                       {log.summary}
                     </p>
-                    <p className="text-xs text-muted-foreground">
-                      By {log.actor_name ?? "System"} · {log.entity_type} (
-                      {log.action})
+                    <p className="text-[11px] text-muted-foreground">
+                      By {log.actor_name ?? "System"} · {log.entity_type}
                     </p>
-                  </div>
-                  <span className="text-xs text-muted-foreground shrink-0">
-                    {new Date(log.created_at).toLocaleString()}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

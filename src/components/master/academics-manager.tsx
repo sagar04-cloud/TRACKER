@@ -440,9 +440,9 @@ export function AcademicsManager({
       {banner && (
         <div
           role="status"
-          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
             banner.type === "success"
-              ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-[#4ADE80]"
+              ? "border-[#65a30d]/40 dark:border-[#C6F432]/40 bg-[#C6F432]/12 text-[#3f6212] dark:text-[#C6F432]"
               : "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-[#be123c] dark:text-[#FF7A93]"
           }`}
         >
@@ -564,7 +564,7 @@ export function AcademicsManager({
                   name="subject_id"
                   value={clsSubjectId}
                   onChange={(e) => setClsSubjectId(e.target.value)}
-                  className="flex h-11 w-full rounded-full border border-input bg-white/75 dark:bg-[#0B1C1E]/80 px-4 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex h-10 w-full rounded-xl border border-input bg-background/70 dark:bg-[#0E0E15] px-3.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   required
                 >
                   {subjects.map((s) => (
@@ -670,7 +670,7 @@ export function AcademicsManager({
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <BookOpenCheck className="h-5 w-5 text-emerald-700 dark:text-[#4ADE80]" />
+              <BookOpenCheck className="h-5 w-5 text-[#4D7C0F] dark:text-[#C6F432]" />
               Assign Teachers to Classes
             </CardTitle>
             <CardDescription>
@@ -679,13 +679,13 @@ export function AcademicsManager({
             </CardDescription>
           </div>
 
-          <div className="inline-flex rounded-full border border-border bg-white/50 dark:bg-white/8 p-1 self-start sm:self-center">
+          <div className="inline-flex rounded-xl border border-border bg-background/70 dark:bg-[#0E0E15] p-1 self-start sm:self-center">
             <button
               type="button"
               onClick={() => setAssignMode("by_teacher")}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 assignMode === "by_teacher"
-                  ? "bg-[#0B2C2E] text-white dark:bg-white dark:text-[#0B2C2E] font-semibold"
+                  ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -694,9 +694,9 @@ export function AcademicsManager({
             <button
               type="button"
               onClick={() => setAssignMode("by_class")}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 assignMode === "by_class"
-                  ? "bg-[#0B2C2E] text-white dark:bg-white dark:text-[#0B2C2E] font-semibold"
+                  ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -728,10 +728,10 @@ export function AcademicsManager({
                         key={t.id}
                         type="button"
                         onClick={() => setSelectedTeacherId(t.id)}
-                        className={`w-full text-left rounded-2xl border px-3.5 py-3 transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`w-full text-left rounded-xl border px-3.5 py-3 transition-all cursor-pointer flex items-center justify-between gap-2 ${
                           active
-                            ? "border-[#0B2C2E] bg-[#0B2C2E]/10 dark:border-[#2DD4BF] dark:bg-[#2DD4BF]/15"
-                            : "border-border bg-white/45 dark:bg-white/6 hover:border-primary/45"
+                            ? "border-primary bg-primary/12"
+                            : "border-border bg-background/60 dark:bg-[#0E0E15] hover:border-primary/40"
                         }`}
                       >
                         <div className="min-w-0">
@@ -771,10 +771,10 @@ export function AcademicsManager({
                             selectedTeacher &&
                             toggleTeacherClassPair(cls.id, selectedTeacher.id)
                           }
-                          className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left transition-all cursor-pointer ${
+                          className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-all cursor-pointer ${
                             assigned
-                              ? "border-emerald-500/50 bg-emerald-500/12"
-                              : "border-border bg-white/45 dark:bg-white/6 hover:border-primary/45"
+                              ? "border-[#65a30d]/45 dark:border-[#C6F432]/45 bg-[#C6F432]/12"
+                              : "border-border bg-background/60 dark:bg-[#0E0E15] hover:border-primary/40"
                           }`}
                         >
                           <div className="min-w-0">
@@ -793,9 +793,9 @@ export function AcademicsManager({
                             </p>
                           </div>
                           <div
-                            className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 ${
+                            className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 ${
                               assigned
-                                ? "bg-[#0B2C2E] text-white dark:bg-[#4ADE80] dark:text-[#062022]"
+                                ? "bg-[#C6F432] text-[#0B0B12]"
                                 : "border border-border text-transparent"
                             }`}
                           >
@@ -832,10 +832,10 @@ export function AcademicsManager({
                         selectedClassId &&
                         toggleTeacherClassPair(selectedClassId, t.id)
                       }
-                      className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
                         assigned
-                          ? "border-emerald-500/50 bg-emerald-500/12"
-                          : "border-border bg-white/45 dark:bg-white/6 hover:border-primary/45"
+                          ? "border-[#65a30d]/45 dark:border-[#C6F432]/45 bg-[#C6F432]/12"
+                          : "border-border bg-background/60 dark:bg-[#0E0E15] hover:border-primary/40"
                       }`}
                     >
                       <div className="min-w-0">
@@ -847,9 +847,9 @@ export function AcademicsManager({
                         </p>
                       </div>
                       <div
-                        className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 ${
+                        className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 ${
                           assigned
-                            ? "bg-[#0B2C2E] text-white dark:bg-[#4ADE80] dark:text-[#062022]"
+                            ? "bg-[#C6F432] text-[#0B0B12]"
                             : "border border-border text-transparent"
                         }`}
                       >
@@ -992,10 +992,10 @@ export function AcademicsManager({
                       type="button"
                       disabled={busy}
                       onClick={() => toggleStudent(s.id)}
-                      className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
                         enrolled
-                          ? "border-[#0B2C2E]/45 bg-[#0B2C2E]/10 dark:border-[#2DD4BF]/55 dark:bg-[#2DD4BF]/15"
-                          : "border-border bg-white/45 dark:bg-white/6 hover:border-primary/45"
+                          ? "border-primary/50 bg-primary/12"
+                          : "border-border bg-background/60 dark:bg-[#0E0E15] hover:border-primary/40"
                       }`}
                     >
                       <div className="min-w-0">
@@ -1007,7 +1007,7 @@ export function AcademicsManager({
                         </p>
                       </div>
                       <div
-                        className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 ${
+                        className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 ${
                           enrolled
                             ? "bg-primary text-primary-foreground"
                             : "border border-border text-transparent"

@@ -13,9 +13,9 @@ export function getAttendanceGrade(percentage: number): {
       grade: "great",
       label: "Great",
       badgeVariant: "lime",
-      textClass: "text-emerald-700 dark:text-[#4ADE80]",
-      barClass: "bg-emerald-500 dark:bg-[#4ADE80]",
-      ringColor: "#22C55E",
+      textClass: "text-[#4D7C0F] dark:text-[#C6F432]",
+      barClass: "bg-[#65A30D] dark:bg-[#C6F432]",
+      ringColor: "#C6F432",
     };
   }
   if (percentage >= 75) {
@@ -24,8 +24,8 @@ export function getAttendanceGrade(percentage: number): {
       label: "Good",
       badgeVariant: "amber",
       textClass: "text-amber-700 dark:text-[#FBBF24]",
-      barClass: "bg-[#F59E0B]",
-      ringColor: "#F59E0B",
+      barClass: "bg-[#F5A623]",
+      ringColor: "#F5A623",
     };
   }
   return {
