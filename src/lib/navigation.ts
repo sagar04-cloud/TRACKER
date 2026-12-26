@@ -4,6 +4,7 @@ export const MASTER_NAV: NavItem[] = [
   { label: "Overview", href: "/master", icon: "dashboard" },
   { label: "Users", href: "/master/users", icon: "users" },
   { label: "Classes", href: "/master/academics", icon: "classes" },
+  { label: "Attendance", href: "/master/attendance", icon: "attendance" },
   { label: "Reports", href: "/master/reports", icon: "reports" },
   { label: "History", href: "/master/history", icon: "history" },
 ];

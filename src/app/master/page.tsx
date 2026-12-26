@@ -1,15 +1,26 @@
 import Link from "next/link";
 import {
-  ArrowRight,
-  BarChart3,
-  BookOpen,
+  AlertTriangle,
+  ArrowUpRight,
+  CalendarCheck2,
+  CheckCircle2,
+  Clock,
   GraduationCap,
   History,
-  UserPlus,
+  TrendingUp,
   Users,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth";
+import { getAttendanceGrade } from "@/lib/attendance";
 import { createClient } from "@/lib/supabase/server";
+import type {
+  AuditLog,
+  ClassEntity,
+  Profile,
+  Subject,
+} from "@/types/database";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -17,291 +28,411 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+
+export const dynamic = "force-dynamic";
 
 export default async function MasterOverviewPage() {
-  const profile = await requireRole("master_admin");
+  await requireRole("master_admin");
   const supabase = await createClient();
+  const today = new Date().toISOString().slice(0, 10);
 
-  const [rpcRes, auditRes] = await Promise.all([
+  const [
+    { data: statsRows },
+    { data: subjectsRaw },
+    { data: classesRaw },
+    { data: todaySessionsRaw },
+    { data: profilesRaw },
+    { data: recordsRaw },
+    { data: auditRaw },
+  ] = await Promise.all([
     supabase.rpc("get_master_overview_stats"),
+    supabase.from("subjects").select("id, code, name"),
+    supabase.from("classes").select("id, name, section, semester, subject_id").order("name"),
+    supabase
+      .from("class_sessions")
+      .select("id, class_id, session_date")
+      .eq("session_date", today),
+    supabase
+      .from("profiles")
+      .select("id, full_name, email, roll_number, role, is_active")
+      .eq("is_active", true),
+    supabase.from("attendance_records").select("student_id, status"),
     supabase
       .from("audit_logs")
-      .select("id, actor_name, action, entity_type, summary, created_at")
+      .select("id, actor_name, actor_role, action, entity_type, summary, created_at")
       .order("created_at", { ascending: false })
       .limit(6),
   ]);
 
-  let teachersCount = 0;
-  let studentsCount = 0;
-  let subjectsCount = 0;
-  let classesCount = 0;
-  let sessionsCount = 0;
-  let overallPct = 0;
+  const subjects = (subjectsRaw ?? []) as Pick<Subject, "id" | "code" | "name">[];
+  const subjectMap = new Map(subjects.map((s) => [s.id, s]));
+  const classes = (classesRaw ?? []) as Pick<
+    ClassEntity,
+    "id" | "name" | "section" | "semester" | "subject_id"
+  >[];
+  const todaySessions = (todaySessionsRaw ?? []) as {
+    id: string;
+    class_id: string;
+    session_date: string;
+  }[];
+  const markedClassIds = new Set(todaySessions.map((s) => s.class_id));
 
-  if (!rpcRes.error && rpcRes.data) {
-    const d = rpcRes.data as {
-      teachers: number;
-      students: number;
-      subjects: number;
-      classes: number;
-      sessions: number;
-      overall_pct: number;
-    };
-    teachersCount = d.teachers ?? 0;
-    studentsCount = d.students ?? 0;
-    subjectsCount = d.subjects ?? 0;
-    classesCount = d.classes ?? 0;
-    sessionsCount = d.sessions ?? 0;
-    overallPct = d.overall_pct ?? 0;
-  } else {
-    const [tRes, sRes, subRes, clsRes, sessRes, recRes] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("role", "teacher"),
-      supabase
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("role", "student"),
-      supabase.from("subjects").select("id", { count: "exact", head: true }),
-      supabase.from("classes").select("id", { count: "exact", head: true }),
-      supabase
-        .from("class_sessions")
-        .select("id", { count: "exact", head: true }),
-      supabase.from("attendance_records").select("status"),
-    ]);
-    teachersCount = tRes.count ?? 0;
-    studentsCount = sRes.count ?? 0;
-    subjectsCount = subRes.count ?? 0;
-    classesCount = clsRes.count ?? 0;
-    sessionsCount = sessRes.count ?? 0;
-    const records = recRes.data ?? [];
-    const present = records.filter((r) => r.status === "present").length;
-    overallPct =
-      records.length > 0 ? Math.round((present / records.length) * 100) : 0;
+  const profiles = (profilesRaw ?? []) as Pick<
+    Profile,
+    "id" | "full_name" | "email" | "roll_number" | "role" | "is_active"
+  >[];
+  const students = profiles.filter((p) => p.role === "student");
+  const teachersCount = profiles.filter((p) => p.role === "teacher").length;
+
+  const records = (recordsRaw ?? []) as {
+    student_id: string;
+    status: "present" | "absent";
+  }[];
+
+  const statsRow = Array.isArray(statsRows) ? statsRows[0] : statsRows;
+  const totalSessions = Number(statsRow?.total_sessions ?? 0);
+
+  const studentCounts = new Map<string, { present: number; held: number }>();
+  let totalPresent = 0;
+  for (const rec of records) {
+    if (rec.status === "present") totalPresent += 1;
+    const prev = studentCounts.get(rec.student_id) ?? { present: 0, held: 0 };
+    prev.held += 1;
+    if (rec.status === "present") prev.present += 1;
+    studentCounts.set(rec.student_id, prev);
   }
 
-  const firstName = profile.full_name.split(/\s+/)[0] || profile.full_name;
-  const stats = [
-    {
-      label: "Overall Rate",
-      value: `${overallPct}%`,
-      accent:
-        overallPct >= 90
-          ? "text-[#4D7C0F] dark:text-[#C6F432]"
-          : overallPct >= 75
-          ? "text-amber-700 dark:text-[#FBBF24]"
-          : "text-[#be123c] dark:text-[#FF5C7A]",
-    },
-    { label: "Teachers", value: teachersCount, accent: "text-primary" },
-    {
-      label: "Students",
-      value: studentsCount,
-      accent: "text-[#4D7C0F] dark:text-[#C6F432]",
-    },
-    { label: "Subjects", value: subjectsCount, accent: "text-foreground" },
-    { label: "Classes", value: classesCount, accent: "text-foreground" },
-    {
-      label: "Sessions Held",
-      value: sessionsCount,
-      accent: "text-primary",
-    },
-  ];
+  const overallPct =
+    statsRow?.overall_attendance_pct !== undefined &&
+    statsRow?.overall_attendance_pct !== null
+      ? Number(statsRow.overall_attendance_pct)
+      : records.length > 0
+      ? Number(((totalPresent / records.length) * 100).toFixed(1))
+      : 0;
 
-  const quickActions = [
-    {
-      title: "Add & Manage Teachers",
-      desc: "Create teacher accounts, update details, or reset passwords.",
-      href: "/master/users?tab=teachers&action=add",
-      Icon: UserPlus,
-      iconBg:
-        "bg-[#C6F432]/15 border-[#65a30d]/30 dark:border-[#C6F432]/30",
-      accent: "text-[#4D7C0F] dark:text-[#C6F432]",
-    },
-    {
-      title: "Add & Modify Students",
-      desc: "Create student accounts, edit roll numbers, or import CSV.",
-      href: "/master/users?tab=students&action=add",
-      Icon: GraduationCap,
-      iconBg: "bg-primary/15 border-primary/30",
-      accent: "text-primary",
-    },
-    {
-      title: "Assign Teachers to Classes",
-      desc: "Pick which teacher goes to which class and enroll students.",
-      href: "/master/academics",
-      Icon: BookOpen,
-      iconBg: "bg-primary/15 border-primary/30",
-      accent: "text-primary",
-    },
-    {
-      title: "Institution Reports",
-      desc: "Inspect campus-wide attendance & low-attendance alerts.",
-      href: "/master/reports",
-      Icon: BarChart3,
-      iconBg:
-        "bg-[#C6F432]/15 border-[#65a30d]/30 dark:border-[#C6F432]/30",
-      accent: "text-[#4D7C0F] dark:text-[#C6F432]",
-    },
-    {
-      title: "User Directory & CSV",
-      desc: "Search all faculty & student accounts or bulk import CSV.",
-      href: "/master/users",
-      Icon: Users,
-      iconBg: "bg-secondary border-border",
-      accent: "text-foreground",
-    },
-    {
-      title: "Audit Edit History",
-      desc: "See who changed what, and when across the system.",
-      href: "/master/history",
-      Icon: History,
-      iconBg: "bg-amber-500/15 border-amber-500/30",
-      accent: "text-amber-700 dark:text-[#FBBF24]",
-    },
-  ];
+  const lowWatchlist = students
+    .map((stu) => {
+      const c = studentCounts.get(stu.id) ?? { present: 0, held: 0 };
+      const pct = c.held > 0 ? Math.round((c.present / c.held) * 100) : null;
+      return {
+        ...stu,
+        present: c.present,
+        held: c.held,
+        pct,
+      };
+    })
+    .filter((item) => item.pct !== null && item.pct < 75)
+    .sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0));
 
-  const recentLogs = auditRes.data ?? [];
+  const recentLogs = (auditRaw ?? []) as Pick<
+    AuditLog,
+    "id" | "actor_name" | "actor_role" | "action" | "entity_type" | "summary" | "created_at"
+  >[];
+
+  const overallGrade = getAttendanceGrade(overallPct);
+  const markedTodayCount = classes.filter((c) => markedClassIds.has(c.id)).length;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="font-heading text-2xl sm:text-3xl font-bold">
-              Welcome, {firstName}
-            </h1>
-            <Badge>Master Admin</Badge>
-          </div>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Institution overview, user provisioning, class assignments, and audit
-            history.
+          <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight">
+            Institution Overview
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Daily marking coverage, attendance alerts, and recent database activity.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Link
-            href="/master/users?tab=teachers&action=add"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C6F432] text-[#0B0B12] px-4 py-2 text-xs font-semibold hover:bg-[#b8e625] transition-colors shadow-[0_6px_18px_-6px_rgba(198,244,50,0.45)]"
+            href="/master/reports"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
-            <UserPlus className="h-3.5 w-3.5" />
-            Add Teacher
+            View Reports
           </Link>
           <Link
-            href="/master/users?tab=students&action=add"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold hover:bg-primary/90 transition-colors shadow-[0_6px_18px_-6px_rgba(124,92,255,0.5)]"
+            href={`/master/attendance?date=${today}`}
+            className={buttonVariants({ size: "sm" })}
           >
-            <GraduationCap className="h-3.5 w-3.5" />
-            Add Student
+            <CalendarCheck2 className="h-4 w-4" />
+            Mark Attendance
           </Link>
         </div>
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {stats.map((item) => (
-          <Card key={item.label} className="hover:border-primary/40">
-            <CardHeader className="pb-1.5">
-              <CardDescription className="text-[11px] uppercase tracking-wider">
-                {item.label}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p
-                className={`font-heading text-2xl sm:text-3xl font-bold ${item.accent}`}
-              >
-                {item.value}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Card>
+          <CardContent className="p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-muted-foreground">Institution Rate</span>
+              <TrendingUp className="h-4 w-4 text-primary" />
+            </div>
+            <p
+              className={`font-heading text-2xl sm:text-3xl font-bold mt-2 tabular-nums ${overallGrade.textClass}`}
+            >
+              {records.length > 0 ? `${overallPct}%` : "—"}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1 tabular-nums">
+              {totalSessions} recorded session{totalSessions === 1 ? "" : "s"}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-muted-foreground">Today&apos;s Coverage</span>
+              <CalendarCheck2 className="h-4 w-4 text-[#4D7C0F]" />
+            </div>
+            <p className="font-heading text-2xl sm:text-3xl font-bold mt-2 tabular-nums">
+              {markedTodayCount}/{classes.length}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Classes marked today
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-muted-foreground">Active People</span>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </div>
+            <p className="font-heading text-2xl sm:text-3xl font-bold mt-2 tabular-nums">
+              {students.length + teachersCount}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1 tabular-nums">
+              {teachersCount} teachers · {students.length} students
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-muted-foreground">Below 75% Alert</span>
+              <AlertTriangle className="h-4 w-4 text-[#be123c]" />
+            </div>
+            <p
+              className={`font-heading text-2xl sm:text-3xl font-bold mt-2 tabular-nums ${
+                lowWatchlist.length > 0
+                  ? "text-[#be123c]"
+                  : "text-[#4D7C0F]"
+              }`}
+            >
+              {lowWatchlist.length}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Students requiring follow-up
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Balanced 2-Column Bento Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          {quickActions.map((act) => {
-            const Icon = act.Icon;
-            return (
-              <Link key={act.href} href={act.href} className="group">
-                <Card className="h-full hover:border-primary/50">
-                  <CardContent className="p-4.5 flex items-center justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <div
-                        className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${act.iconBg}`}
-                      >
-                        <Icon className={`h-5 w-5 ${act.accent}`} />
-                      </div>
-                      <div className="min-w-0">
-                        <h2 className="font-heading font-semibold text-sm group-hover:text-primary transition-colors">
-                          {act.title}
-                        </h2>
-                        <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                          {act.desc}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
-                  </CardContent>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
-
-        <Card className="lg:col-span-5">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 border-b border-border">
+      {/* Main Operational Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Today's Session Coverage */}
+        <Card className="lg:col-span-7">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
             <div>
-              <CardTitle>Recent Audit History</CardTitle>
-              <CardDescription>Live database mutations</CardDescription>
+              <CardTitle className="text-base">Today&apos;s Session Coverage</CardTitle>
+              <CardDescription>
+                {today} · Track which classes have completed roll call.
+              </CardDescription>
             </div>
             <Link
-              href="/master/history"
-              className="text-xs font-medium text-primary hover:underline"
+              href="/master/academics"
+              className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1 shrink-0"
             >
-              View all →
+              Manage Classes
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </CardHeader>
-          <CardContent className="pt-2">
-            {recentLogs.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-6 text-center">
-                No audit events recorded yet.
-              </p>
+          <CardContent>
+            {classes.length === 0 ? (
+              <div className="py-8 text-center text-sm text-muted-foreground space-y-2">
+                <p>No classes configured yet.</p>
+                <Link
+                  href="/master/academics"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Create First Class
+                </Link>
+              </div>
             ) : (
-              <ul className="divide-y divide-border">
-                {recentLogs.map((log) => (
-                  <li key={log.id} className="py-3 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge
-                        variant={
-                          log.action === "INSERT"
-                            ? "lime"
-                            : log.action === "UPDATE"
-                            ? "amber"
-                            : "red"
-                        }
-                      >
-                        {log.action}
-                      </Badge>
-                      <span className="text-[11px] text-muted-foreground">
-                        {new Date(log.created_at).toLocaleString()}
-                      </span>
+              <div className="divide-y divide-border">
+                {classes.map((cls) => {
+                  const subj = subjectMap.get(cls.subject_id);
+                  const marked = markedClassIds.has(cls.id);
+                  return (
+                    <div
+                      key={cls.id}
+                      className="py-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {subj?.code ?? "SUBJ"}
+                          </span>
+                          <span className="font-medium text-sm truncate">
+                            {cls.name}
+                          </span>
+                          {cls.semester && (
+                            <span className="text-xs text-muted-foreground">
+                              · {cls.semester}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {subj?.name ?? "Subject"}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {marked ? (
+                          <Badge variant="lime" className="gap-1">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Marked
+                          </Badge>
+                        ) : (
+                          <Badge variant="amber" className="gap-1">
+                            <Clock className="h-3 w-3" />
+                            Pending
+                          </Badge>
+                        )}
+                        <Link
+                          href={`/master/attendance?classId=${cls.id}&date=${today}`}
+                          className={buttonVariants({
+                            variant: "ghost",
+                            size: "sm",
+                          })}
+                        >
+                          {marked ? "Edit" : "Mark"}
+                        </Link>
+                      </div>
                     </div>
-                    <p className="text-xs sm:text-sm font-medium leading-snug">
-                      {log.summary}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      By {log.actor_name ?? "System"} · {log.entity_type}
-                    </p>
-                  </li>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Low Attendance Watchlist */}
+        <Card className="lg:col-span-5">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <GraduationCap className="h-4 w-4 text-[#be123c]" />
+                Below-75% Watchlist
+              </CardTitle>
+              <CardDescription>
+                Students needing immediate attendance recovery.
+              </CardDescription>
+            </div>
+            <Link
+              href="/master/reports"
+              className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              All Reports
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {lowWatchlist.length === 0 ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                Every student with recorded sessions is at or above 75%.
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {lowWatchlist.slice(0, 6).map((stu) => (
+                  <div
+                    key={stu.id}
+                    className="py-2.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">
+                        {stu.full_name}
+                      </p>
+                      <p className="text-xs text-muted-foreground font-mono truncate">
+                        {stu.roll_number ?? stu.email}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="font-heading text-sm font-bold text-[#be123c] tabular-nums">
+                        {stu.pct}%
+                      </span>
+                      <p className="text-[11px] text-muted-foreground tabular-nums">
+                        {stu.present}/{stu.held}
+                      </p>
+                    </div>
+                  </div>
                 ))}
-              </ul>
+              </div>
             )}
           </CardContent>
         </Card>
       </div>
+
+      {/* Recent Audit Activity */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2">
+              <History className="h-4 w-4 text-primary" />
+              Recent Audit Activity
+            </CardTitle>
+            <CardDescription>
+              Latest database edits recorded automatically via audit triggers.
+            </CardDescription>
+          </div>
+          <Link
+            href="/master/history"
+            className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1 shrink-0"
+          >
+            Full History
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </CardHeader>
+        <CardContent>
+          {recentLogs.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              No audit events logged yet.
+            </p>
+          ) : (
+            <div className="divide-y divide-border">
+              {recentLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Badge
+                      variant={
+                        log.action === "INSERT"
+                          ? "lime"
+                          : log.action === "UPDATE"
+                          ? "amber"
+                          : "red"
+                      }
+                    >
+                      {log.action}
+                    </Badge>
+                    <span className="text-sm truncate">{log.summary}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground shrink-0 tabular-nums">
+                    {log.actor_name ?? "System"} ·{" "}
+                    {new Date(log.created_at).toLocaleString()}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

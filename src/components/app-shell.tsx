@@ -17,7 +17,6 @@ import {
 import { cn } from "@/lib/utils";
 import type { Profile, UserRole } from "@/types/database";
 import { Badge } from "@/components/ui/badge";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { SignOutButton } from "@/components/sign-out-button";
 import { PresentlyLogo } from "@/components/presently-logo";
 
@@ -25,12 +24,12 @@ export interface NavItem {
   label: string;
   href: string;
   icon:
-    | "dashboard"
-    | "users"
-    | "classes"
-    | "attendance"
-    | "reports"
-    | "history";
+  | "dashboard"
+  | "users"
+  | "classes"
+  | "attendance"
+  | "reports"
+  | "history";
 }
 
 function renderNavIcon(icon: NavItem["icon"], className: string) {
@@ -98,24 +97,18 @@ export function AppShell({
 
   return (
     <div className="relative min-h-screen bg-background text-foreground flex flex-col md:flex-row">
-      {/* Subtle top ambient violet glow in dark mode */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(124,92,255,0.14),transparent)] z-0"
-      />
-
       {/* Desktop Docked Sidebar */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-border bg-card z-30">
-        <div className="flex items-center gap-3 px-5 h-16 border-b border-border">
-          <div className="h-9 w-9 rounded-xl bg-primary/15 border border-primary/35 text-primary flex items-center justify-center">
-            <PresentlyLogo className="h-5 w-5" />
+        <div className="flex items-center gap-3 px-5 h-15 border-b border-border">
+          <div className="h-8 w-8 rounded-lg bg-primary/12 border border-primary/25 text-primary flex items-center justify-center">
+            <PresentlyLogo className="h-4.5 w-4.5" />
           </div>
           <div>
             <span className="font-heading text-base font-bold tracking-tight block leading-none">
               Presently
             </span>
             <span className="text-[11px] text-muted-foreground">
-              Campus Attendance
+              Attendance
             </span>
           </div>
         </div>
@@ -128,9 +121,9 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150",
+                  "flex items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors duration-150",
                   active
-                    ? "bg-primary text-primary-foreground shadow-[0_6px_18px_-6px_rgba(124,92,255,0.55)]"
+                    ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                 )}
               >
@@ -142,7 +135,7 @@ export function AppShell({
         </nav>
 
         <div className="p-3.5 border-t border-border space-y-3">
-          <div className="rounded-xl border border-border bg-background/60 dark:bg-[#0E0E15] p-3 space-y-2">
+          <div className="rounded-xl border border-border bg-background p-3 space-y-2">
             <div className="flex items-center gap-2.5">
               <div className="h-8 w-8 rounded-lg bg-primary/15 border border-primary/30 text-primary font-heading text-xs font-bold flex items-center justify-center shrink-0">
                 {getInitials(profile.full_name)}
@@ -169,11 +162,8 @@ export function AppShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <div className="flex-1 flex justify-end">
-              <SignOutButton />
-            </div>
+          <div className="flex items-center justify-end">
+            <SignOutButton />
           </div>
         </div>
       </aside>
@@ -191,7 +181,6 @@ export function AppShell({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <ThemeToggle compact />
           <SignOutButton compact />
         </div>
       </header>
@@ -206,9 +195,9 @@ export function AppShell({
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-card/95 backdrop-blur-md px-2 py-1.5"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-border bg-card/95 backdrop-blur-md px-1.5 py-1.5"
       >
-        <div className="mx-auto max-w-md flex items-center justify-around gap-1">
+        <div className="mx-auto max-w-lg flex items-center justify-around gap-0.5">
           {navItems.map((item) => {
             const active = pathname === item.href;
             return (
@@ -216,7 +205,7 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-medium transition-colors flex-1 min-w-0",
+                  "flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[10px] sm:text-[11px] font-medium transition-colors flex-1 min-w-0",
                   active
                     ? "bg-primary/15 text-primary font-semibold"
                     : "text-muted-foreground hover:text-foreground"

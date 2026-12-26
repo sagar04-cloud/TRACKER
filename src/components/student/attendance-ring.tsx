@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { getAttendanceGrade } from "@/lib/attendance";
+import { getAttendanceGrade, getTargetGuidance } from "@/lib/attendance";
 import { Badge } from "@/components/ui/badge";
 
 export function AttendanceRing({
@@ -17,10 +17,11 @@ export function AttendanceRing({
 }) {
   const [animatedPct, setAnimatedPct] = React.useState(0);
   const grade = getAttendanceGrade(percentage);
+  const guidance = getTargetGuidance(present, held);
 
   React.useEffect(() => {
     let frame = 0;
-    const duration = 850;
+    const duration = 750;
     const start = performance.now();
 
     function step(now: number) {
@@ -36,8 +37,8 @@ export function AttendanceRing({
     return () => cancelAnimationFrame(frame);
   }, [percentage]);
 
-  const size = 164;
-  const strokeWidth = 13;
+  const size = 156;
+  const strokeWidth = 12;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (animatedPct / 100) * circumference;
@@ -73,14 +74,13 @@ export function AttendanceRing({
             strokeDasharray={circumference}
             strokeDashoffset={offset}
             style={{
-              filter: `drop-shadow(0 0 10px ${grade.ringColor}45)`,
               transition: "stroke-dashoffset 120ms linear",
             }}
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
           <span
-            className={`font-heading text-3xl sm:text-4xl font-bold ${grade.textClass}`}
+            className={`font-heading text-3xl font-bold tabular-nums ${grade.textClass}`}
           >
             {animatedPct}%
           </span>
@@ -90,7 +90,7 @@ export function AttendanceRing({
         </div>
       </div>
 
-      <div className="flex-1 w-full space-y-4 text-center sm:text-left">
+      <div className="flex-1 w-full space-y-3.5 text-center sm:text-left">
         <div>
           <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
             Overall Standing
@@ -99,28 +99,38 @@ export function AttendanceRing({
             {percentage >= 90
               ? "Excellent consistency"
               : percentage >= 75
-              ? "On track — keep it steady"
-              : "Action needed — below 75%"}
+              ? "On track"
+              : "Below 75% requirement"}
           </h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Great 90%+ · Good 75–89% · Low below 75%
+          <p
+            className={`text-xs mt-1 font-medium ${
+              guidance.kind === "recover"
+                ? "text-[#be123c]"
+                : guidance.kind === "boundary"
+                ? "text-amber-700"
+                : "text-muted-foreground"
+            }`}
+          >
+            {guidance.text}
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-2.5">
-          <div className="rounded-xl border border-border bg-background/70 dark:bg-[#0E0E15] p-3">
+          <div className="rounded-xl border border-border bg-background p-3">
             <p className="text-[11px] text-muted-foreground">Held</p>
-            <p className="font-heading text-xl font-bold mt-0.5">{held}</p>
+            <p className="font-heading text-xl font-bold tabular-nums mt-0.5">
+              {held}
+            </p>
           </div>
-          <div className="rounded-xl border border-[#65a30d]/30 dark:border-[#C6F432]/30 bg-[#C6F432]/10 p-3">
+          <div className="rounded-xl border border-[#65a30d]/30 bg-[#84cc16]/12 p-3">
             <p className="text-[11px] text-muted-foreground">Present</p>
-            <p className="font-heading text-xl font-bold text-[#4D7C0F] dark:text-[#C6F432] mt-0.5">
+            <p className="font-heading text-xl font-bold tabular-nums text-[#4D7C0F] mt-0.5">
               {present}
             </p>
           </div>
-          <div className="rounded-xl border border-[#FF5C7A]/30 bg-[#FF5C7A]/10 p-3">
+          <div className="rounded-xl border border-[#FF5C7A]/25 bg-[#FF5C7A]/10 p-3">
             <p className="text-[11px] text-muted-foreground">Absent</p>
-            <p className="font-heading text-xl font-bold text-[#be123c] dark:text-[#FF5C7A] mt-0.5">
+            <p className="font-heading text-xl font-bold tabular-nums text-[#be123c] mt-0.5">
               {absent}
             </p>
           </div>

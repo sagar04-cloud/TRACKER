@@ -69,6 +69,11 @@ export function TeacherReportsView({
     });
   }, [activeReport, onlyLow, search]);
 
+  const trendSessions = React.useMemo(() => {
+    if (!activeReport) return [];
+    return activeReport.sessions.slice(0, 10).reverse();
+  }, [activeReport]);
+
   function handleExportCsv() {
     if (!activeReport) return;
     downloadCsv(
@@ -118,7 +123,7 @@ export function TeacherReportsView({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl sm:text-3xl font-bold">
-            Class Reports & Exports
+            Class Reports &amp; Exports
           </h1>
           <p className="text-sm text-muted-foreground">
             Track class averages, spot low-attendance students, and export CSVs.
@@ -142,9 +147,9 @@ export function TeacherReportsView({
               key={rep.classId}
               type="button"
               onClick={() => setSelectedClassId(rep.classId)}
-              className={`rounded-xl px-4 py-2 text-xs font-medium transition-all cursor-pointer ${
+              className={`rounded-xl px-4 py-2 text-xs font-medium transition-colors cursor-pointer ${
                 active
-                  ? "bg-primary text-primary-foreground shadow-sm"
+                  ? "bg-primary text-primary-foreground"
                   : "bg-card border border-border text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -156,17 +161,16 @@ export function TeacherReportsView({
 
       {activeReport && (
         <>
-          {/* Summary Stats */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <Card>
               <CardHeader className="pb-1.5">
-                <CardDescription className="text-xs uppercase tracking-wider">
+                <CardDescription className="text-[11px] uppercase tracking-wider">
                   Class Average
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <p
-                  className={`font-heading text-3xl font-bold ${
+                  className={`font-heading text-3xl font-bold tabular-nums ${
                     getAttendanceGrade(activeReport.averagePct).textClass
                   }`}
                 >
@@ -177,12 +181,12 @@ export function TeacherReportsView({
 
             <Card>
               <CardHeader className="pb-1.5">
-                <CardDescription className="text-xs uppercase tracking-wider">
+                <CardDescription className="text-[11px] uppercase tracking-wider">
                   Sessions Held
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="font-heading text-3xl font-bold">
+                <p className="font-heading text-3xl font-bold tabular-nums">
                   {activeReport.sessionsHeld}
                 </p>
               </CardContent>
@@ -190,12 +194,12 @@ export function TeacherReportsView({
 
             <Card>
               <CardHeader className="pb-1.5">
-                <CardDescription className="text-xs uppercase tracking-wider">
+                <CardDescription className="text-[11px] uppercase tracking-wider">
                   Great (90%+)
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="font-heading text-3xl font-bold text-[#4D7C0F] dark:text-[#C6F432]">
+                <p className="font-heading text-3xl font-bold tabular-nums text-[#4D7C0F]">
                   {greatCount}
                 </p>
               </CardContent>
@@ -203,19 +207,66 @@ export function TeacherReportsView({
 
             <Card>
               <CardHeader className="pb-1.5">
-                <CardDescription className="text-xs uppercase tracking-wider">
+                <CardDescription className="text-[11px] uppercase tracking-wider">
                   Low (&lt;75%)
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="font-heading text-3xl font-bold text-[#FF5C7A]">
+                <p className="font-heading text-3xl font-bold tabular-nums text-[#be123c]">
                   {lowCount}
                 </p>
               </CardContent>
             </Card>
           </div>
 
-          {/* Student Roster Report */}
+          {/* Session Trend Strip */}
+          {trendSessions.length > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle>Session Attendance Trend</CardTitle>
+                <CardDescription>
+                  Attendance percentage across the last {trendSessions.length}{" "}
+                  session(s).
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="rounded-xl border border-border bg-background p-4">
+                  <div className="flex items-end gap-2 h-28">
+                    {trendSessions.map((sess) => {
+                      const total = sess.presentCount + sess.absentCount;
+                      const pct =
+                        total > 0
+                          ? Math.round((sess.presentCount / total) * 100)
+                          : 0;
+                      const grade = getAttendanceGrade(pct);
+                      return (
+                        <div
+                          key={sess.id}
+                          title={`${sess.sessionDate}: ${sess.presentCount}/${total} (${pct}%)`}
+                          className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end min-w-0"
+                        >
+                          <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
+                            {pct}%
+                          </span>
+                          <div className="w-full max-w-[26px] flex-1 flex items-end justify-center">
+                            <div
+                              className={`w-full rounded-md ${grade.barClass}`}
+                              style={{ height: `${Math.max(12, pct)}%` }}
+                            />
+                          </div>
+                          <span className="text-[10px] font-mono text-muted-foreground truncate max-w-full">
+                            {sess.sessionDate.slice(5)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Student Roster Report: Desktop Table + Mobile List */}
           <Card>
             <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
@@ -228,8 +279,8 @@ export function TeacherReportsView({
                   onClick={() => setOnlyLow((p) => !p)}
                   className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium border transition-colors cursor-pointer ${
                     onlyLow
-                      ? "border-[#FF5C7A]/50 bg-[#FF5C7A]/15 text-[#FF5C7A]"
-                      : "border-border bg-background/60 text-muted-foreground hover:text-foreground"
+                      ? "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-[#be123c]"
+                      : "border-border bg-background text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <AlertTriangle className="h-3.5 w-3.5" />
@@ -255,44 +306,106 @@ export function TeacherReportsView({
                   No students match the current filter.
                 </p>
               ) : (
-                <div className="divide-y divide-border">
-                  {filteredStudents.map((s) => {
-                    const grade = getAttendanceGrade(s.percentage);
-                    return (
-                      <div
-                        key={s.id}
-                        className="py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-medium text-sm">
+                <>
+                  {/* Desktop Table */}
+                  <div className="hidden md:block overflow-x-auto rounded-xl border border-border">
+                    <table className="w-full text-sm">
+                      <thead className="bg-background text-xs text-muted-foreground border-b border-border">
+                        <tr>
+                          <th className="text-left px-4 py-2.5 font-medium">
+                            Roll No
+                          </th>
+                          <th className="text-left px-4 py-2.5 font-medium">
+                            Student
+                          </th>
+                          <th className="text-right px-4 py-2.5 font-medium">
+                            Held
+                          </th>
+                          <th className="text-right px-4 py-2.5 font-medium">
+                            Present
+                          </th>
+                          <th className="text-right px-4 py-2.5 font-medium">
+                            Absent
+                          </th>
+                          <th className="text-right px-4 py-2.5 font-medium">
+                            Rate
+                          </th>
+                          <th className="text-right px-4 py-2.5 font-medium">
+                            Status
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border tabular-nums">
+                        {filteredStudents.map((s) => {
+                          const grade = getAttendanceGrade(s.percentage);
+                          return (
+                            <tr
+                              key={s.id}
+                              className="hover:bg-secondary/40 transition-colors"
+                            >
+                              <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">
+                                {s.rollNumber ?? "—"}
+                              </td>
+                              <td className="px-4 py-2.5 font-medium">
+                                {s.fullName}
+                              </td>
+                              <td className="px-4 py-2.5 text-right">{s.held}</td>
+                              <td className="px-4 py-2.5 text-right text-[#4D7C0F]">
+                                {s.present}
+                              </td>
+                              <td className="px-4 py-2.5 text-right text-[#be123c]">
+                                {s.absent}
+                              </td>
+                              <td
+                                className={`px-4 py-2.5 text-right font-heading font-bold ${grade.textClass}`}
+                              >
+                                {s.percentage}%
+                              </td>
+                              <td className="px-4 py-2.5 text-right">
+                                <Badge variant={grade.badgeVariant}>
+                                  {grade.label}
+                                </Badge>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile Rows */}
+                  <div className="md:hidden divide-y divide-border">
+                    {filteredStudents.map((s) => {
+                      const grade = getAttendanceGrade(s.percentage);
+                      return (
+                        <div
+                          key={s.id}
+                          className="py-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-medium text-sm truncate">
                               {s.fullName}
-                            </span>
-                            {s.rollNumber && (
-                              <span className="text-xs font-mono text-muted-foreground">
-                                {s.rollNumber}
-                              </span>
-                            )}
+                            </p>
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                              {s.rollNumber ? `${s.rollNumber} · ` : ""}
+                              {s.present}/{s.held} present
+                            </p>
                           </div>
-                          <p className="text-xs text-muted-foreground">
-                            Held: {s.held} · Present: {s.present} · Absent:{" "}
-                            {s.absent}
-                          </p>
+                          <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                            <span
+                              className={`font-heading text-sm font-bold ${grade.textClass}`}
+                            >
+                              {s.percentage}%
+                            </span>
+                            <Badge variant={grade.badgeVariant}>
+                              {grade.label}
+                            </Badge>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-3 shrink-0">
-                          <span
-                            className={`font-heading text-base font-bold ${grade.textClass}`}
-                          >
-                            {s.percentage}%
-                          </span>
-                          <Badge variant={grade.badgeVariant}>
-                            {grade.label}
-                          </Badge>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>
@@ -302,8 +415,7 @@ export function TeacherReportsView({
             <CardHeader>
               <CardTitle>Recorded Sessions</CardTitle>
               <CardDescription>
-                Tap Edit on any session to adjust attendance if a mistake was
-                made.
+                Select Edit on any session to adjust attendance.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -319,7 +431,7 @@ export function TeacherReportsView({
                       className="py-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap tabular-nums">
                           <span className="font-mono text-sm font-semibold">
                             {sess.sessionDate}
                           </span>

@@ -1,14 +1,17 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   BookOpen,
   BookOpenCheck,
+  CalendarCheck2,
   Check,
   CheckCircle2,
   GraduationCap,
   Loader2,
+  Pencil,
   Plus,
   Search,
   Trash2,
@@ -26,6 +29,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -77,15 +81,21 @@ export function AcademicsManager({
     text: string;
   } | null>(null);
 
-  // Subject form
+  // Subject form (create / edit)
   const [showSubjectForm, setShowSubjectForm] = React.useState(false);
+  const [editingSubject, setEditingSubject] = React.useState<Subject | null>(
+    null
+  );
   const [subjCode, setSubjCode] = React.useState("");
   const [subjName, setSubjName] = React.useState("");
   const [subjDept, setSubjDept] = React.useState("Computer Science");
   const [savingSubject, setSavingSubject] = React.useState(false);
 
-  // Class form
+  // Class form (create / edit)
   const [showClassForm, setShowClassForm] = React.useState(false);
+  const [editingClass, setEditingClass] = React.useState<ClassEntity | null>(
+    null
+  );
   const [clsName, setClsName] = React.useState("");
   const [clsSection, setClsSection] = React.useState("A");
   const [clsSemester, setClsSemester] = React.useState("Sem 4");
@@ -95,6 +105,11 @@ export function AcademicsManager({
   );
   const [savingClass, setSavingClass] = React.useState(false);
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = React.useState<
+    | { kind: "subject"; item: Subject }
+    | { kind: "class"; item: ClassEntity }
+    | null
+  >(null);
 
   const subjectById = React.useMemo(() => {
     const m = new Map<string, Subject>();
@@ -147,115 +162,196 @@ export function AcademicsManager({
     );
   }, [students, studentSearch]);
 
-  async function handleCreateSubject(e: React.FormEvent) {
+  function openNewSubjectForm() {
+    setEditingSubject(null);
+    setSubjCode("");
+    setSubjName("");
+    setSubjDept("Computer Science");
+    setShowSubjectForm(true);
+    setShowClassForm(false);
+  }
+
+  function openEditSubjectForm(subj: Subject) {
+    setEditingSubject(subj);
+    setSubjCode(subj.code);
+    setSubjName(subj.name);
+    setSubjDept(subj.department ?? "");
+    setShowSubjectForm(true);
+    setShowClassForm(false);
+  }
+
+  function openNewClassForm() {
+    setEditingClass(null);
+    setClsName("");
+    setClsSection("A");
+    setClsSemester("Sem 4");
+    setClsYear("2026-27");
+    setClsSubjectId(subjects[0]?.id ?? "");
+    setShowClassForm(true);
+    setShowSubjectForm(false);
+  }
+
+  function openEditClassForm(cls: ClassEntity) {
+    setEditingClass(cls);
+    setClsName(cls.name);
+    setClsSection(cls.section ?? "");
+    setClsSemester(cls.semester ?? "");
+    setClsYear(cls.academic_year ?? "");
+    setClsSubjectId(cls.subject_id);
+    setShowClassForm(true);
+    setShowSubjectForm(false);
+  }
+
+  async function handleSaveSubject(e: React.FormEvent) {
     e.preventDefault();
     setSavingSubject(true);
     setBanner(null);
     try {
-      const { data, error } = await supabase
-        .from("subjects")
-        .insert({
-          code: subjCode.trim().toUpperCase(),
-          name: subjName.trim(),
-          department: subjDept.trim() || null,
-        })
-        .select("*")
-        .single();
-      if (error) throw error;
+      const payload = {
+        code: subjCode.trim().toUpperCase(),
+        name: subjName.trim(),
+        department: subjDept.trim() || null,
+      };
 
-      const created = data as Subject;
-      setSubjects((prev) => [...prev, created]);
-      if (!clsSubjectId) setClsSubjectId(created.id);
-      setSubjCode("");
-      setSubjName("");
-      setShowSubjectForm(false);
-      setBanner({
-        type: "success",
-        text: `Added subject ${created.code} · ${created.name}.`,
-      });
+      if (editingSubject) {
+        const { data, error } = await supabase
+          .from("subjects")
+          .update(payload)
+          .eq("id", editingSubject.id)
+          .select("*")
+          .single();
+        if (error) throw error;
+
+        const updated = data as Subject;
+        setSubjects((prev) =>
+          prev.map((s) => (s.id === updated.id ? updated : s))
+        );
+        setEditingSubject(null);
+        setShowSubjectForm(false);
+        setBanner({
+          type: "success",
+          text: `Updated subject ${updated.code} · ${updated.name}.`,
+        });
+      } else {
+        const { data, error } = await supabase
+          .from("subjects")
+          .insert(payload)
+          .select("*")
+          .single();
+        if (error) throw error;
+
+        const created = data as Subject;
+        setSubjects((prev) => [...prev, created]);
+        if (!clsSubjectId) setClsSubjectId(created.id);
+        setSubjCode("");
+        setSubjName("");
+        setShowSubjectForm(false);
+        setBanner({
+          type: "success",
+          text: `Added subject ${created.code} · ${created.name}.`,
+        });
+      }
     } catch (err) {
       setBanner({
         type: "error",
-        text: err instanceof Error ? err.message : "Failed to create subject.",
+        text: err instanceof Error ? err.message : "Failed to save subject.",
       });
     } finally {
       setSavingSubject(false);
     }
   }
 
-  async function handleDeleteSubject(subj: Subject) {
-    if (
-      !window.confirm(
-        `Delete subject ${subj.code} (${subj.name}) and its linked classes?`
-      )
-    ) {
-      return;
-    }
-    setBusyKey(`subj-${subj.id}`);
-    setBanner(null);
-    try {
-      const { error } = await supabase
-        .from("subjects")
-        .delete()
-        .eq("id", subj.id);
-      if (error) throw error;
-
-      setSubjects((prev) => prev.filter((s) => s.id !== subj.id));
-      setClasses((prev) => prev.filter((c) => c.subject_id !== subj.id));
-      setBanner({ type: "success", text: `Deleted subject ${subj.code}.` });
-    } catch (err) {
-      setBanner({
-        type: "error",
-        text: err instanceof Error ? err.message : "Delete failed.",
-      });
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  async function handleCreateClass(e: React.FormEvent) {
+  async function handleSaveClass(e: React.FormEvent) {
     e.preventDefault();
     if (!clsSubjectId) return;
     setSavingClass(true);
     setBanner(null);
     try {
-      const { data, error } = await supabase
-        .from("classes")
-        .insert({
-          name: clsName.trim(),
-          section: clsSection.trim() || null,
-          semester: clsSemester.trim() || null,
-          academic_year: clsYear.trim() || null,
-          subject_id: clsSubjectId,
-        })
-        .select("*")
-        .single();
-      if (error) throw error;
+      const payload = {
+        name: clsName.trim(),
+        section: clsSection.trim() || null,
+        semester: clsSemester.trim() || null,
+        academic_year: clsYear.trim() || null,
+        subject_id: clsSubjectId,
+      };
 
-      const created = data as ClassEntity;
-      setClasses((prev) => [...prev, created]);
-      setSelectedClassId(created.id);
-      setClsName("");
-      setShowClassForm(false);
-      setBanner({ type: "success", text: `Created class ${created.name}.` });
+      if (editingClass) {
+        const { data, error } = await supabase
+          .from("classes")
+          .update(payload)
+          .eq("id", editingClass.id)
+          .select("*")
+          .single();
+        if (error) throw error;
+
+        const updated = data as ClassEntity;
+        setClasses((prev) =>
+          prev.map((c) => (c.id === updated.id ? updated : c))
+        );
+        setEditingClass(null);
+        setShowClassForm(false);
+        setBanner({
+          type: "success",
+          text: `Updated class ${updated.name}.`,
+        });
+      } else {
+        const { data, error } = await supabase
+          .from("classes")
+          .insert(payload)
+          .select("*")
+          .single();
+        if (error) throw error;
+
+        const created = data as ClassEntity;
+        setClasses((prev) => [...prev, created]);
+        setSelectedClassId(created.id);
+        setClsName("");
+        setShowClassForm(false);
+        setBanner({ type: "success", text: `Created class ${created.name}.` });
+      }
     } catch (err) {
       setBanner({
         type: "error",
-        text: err instanceof Error ? err.message : "Failed to create class.",
+        text: err instanceof Error ? err.message : "Failed to save class.",
       });
     } finally {
       setSavingClass(false);
     }
   }
 
-  async function handleDeleteClass(cls: ClassEntity) {
-    if (
-      !window.confirm(
-        `Delete class ${cls.name}? All its attendance sessions will also be removed.`
-      )
-    ) {
+  async function confirmPendingDelete() {
+    if (!pendingDelete) return;
+    if (pendingDelete.kind === "subject") {
+      const subj = pendingDelete.item;
+      setBusyKey(`subj-${subj.id}`);
+      setBanner(null);
+      try {
+        const { error } = await supabase
+          .from("subjects")
+          .delete()
+          .eq("id", subj.id);
+        if (error) throw error;
+
+        setSubjects((prev) => prev.filter((s) => s.id !== subj.id));
+        const nextClasses = classes.filter((c) => c.subject_id !== subj.id);
+        setClasses(nextClasses);
+        if (!nextClasses.some((c) => c.id === selectedClassId)) {
+          setSelectedClassId(nextClasses[0]?.id ?? "");
+        }
+        setPendingDelete(null);
+        setBanner({ type: "success", text: `Deleted subject ${subj.code}.` });
+      } catch (err) {
+        setBanner({
+          type: "error",
+          text: err instanceof Error ? err.message : "Delete failed.",
+        });
+      } finally {
+        setBusyKey(null);
+      }
       return;
     }
+
+    const cls = pendingDelete.item;
     setBusyKey(`cls-${cls.id}`);
     setBanner(null);
     try {
@@ -267,6 +363,7 @@ export function AcademicsManager({
       if (selectedClassId === cls.id) {
         setSelectedClassId(nextClasses[0]?.id ?? "");
       }
+      setPendingDelete(null);
       setBanner({ type: "success", text: `Deleted class ${cls.name}.` });
     } catch (err) {
       setBanner({
@@ -398,6 +495,77 @@ export function AcademicsManager({
     }
   }
 
+  async function handleBulkEnroll(enroll: boolean) {
+    if (!selectedClassId || filteredStudents.length === 0) return;
+
+    const targetStudents = enroll
+      ? filteredStudents.filter((s) => !enrolledStudentIds.has(s.id))
+      : filteredStudents.filter((s) => enrolledStudentIds.has(s.id));
+
+    if (targetStudents.length === 0) return;
+
+    const targetIds = targetStudents.map((s) => s.id);
+    const targetIdSet = new Set(targetIds);
+    const previousSnapshot = classStudents;
+
+    setBusyKey("bulk-enroll");
+    setBanner(null);
+
+    if (enroll) {
+      setClassStudents((prev) => [
+        ...prev,
+        ...targetStudents.map((s) => ({
+          class_id: selectedClassId,
+          student_id: s.id,
+        })),
+      ]);
+    } else {
+      setClassStudents((prev) =>
+        prev.filter(
+          (cs) =>
+            !(cs.class_id === selectedClassId && targetIdSet.has(cs.student_id))
+        )
+      );
+    }
+
+    try {
+      if (enroll) {
+        const { error } = await supabase.from("class_students").upsert(
+          targetStudents.map((s) => ({
+            class_id: selectedClassId,
+            student_id: s.id,
+          })),
+          { onConflict: "class_id,student_id" }
+        );
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("class_students")
+          .delete()
+          .eq("class_id", selectedClassId)
+          .in("student_id", targetIds);
+        if (error) throw error;
+      }
+      setBanner({
+        type: "success",
+        text: enroll
+          ? `Enrolled ${targetStudents.length} student(s) in ${selectedClass?.name ?? "class"}.`
+          : `Removed ${targetStudents.length} student(s) from ${selectedClass?.name ?? "class"}.`,
+      });
+    } catch (err) {
+      setClassStudents(previousSnapshot);
+      setBanner({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Bulk enrollment update failed.",
+      });
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -415,20 +583,22 @@ export function AcademicsManager({
           <Button
             type="button"
             variant="outline"
-            onClick={() => {
-              setShowSubjectForm((p) => !p);
-              setShowClassForm(false);
-            }}
+            onClick={() =>
+              showSubjectForm && !editingSubject
+                ? setShowSubjectForm(false)
+                : openNewSubjectForm()
+            }
           >
             <Plus className="h-4 w-4" />
             New Subject
           </Button>
           <Button
             type="button"
-            onClick={() => {
-              setShowClassForm((p) => !p);
-              setShowSubjectForm(false);
-            }}
+            onClick={() =>
+              showClassForm && !editingClass
+                ? setShowClassForm(false)
+                : openNewClassForm()
+            }
             disabled={subjects.length === 0}
           >
             <Plus className="h-4 w-4" />
@@ -442,8 +612,8 @@ export function AcademicsManager({
           role="status"
           className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${
             banner.type === "success"
-              ? "border-[#65a30d]/40 dark:border-[#C6F432]/40 bg-[#C6F432]/12 text-[#3f6212] dark:text-[#C6F432]"
-              : "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-[#be123c] dark:text-[#FF7A93]"
+              ? "border-[#65a30d]/40 bg-[#84cc16]/12 text-[#3f6212]"
+              : "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-[#be123c]"
           }`}
         >
           <div className="flex items-center gap-2">
@@ -465,16 +635,21 @@ export function AcademicsManager({
         </div>
       )}
 
-      {/* New Subject Form */}
+      {/* Subject Form (Create / Edit) */}
       {showSubjectForm && (
-        <Card className="border-primary/45 shadow-xl">
+        <Card className="border-primary/40">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Create Subject</CardTitle>
+            <CardTitle>
+              {editingSubject ? `Edit ${editingSubject.code}` : "Create Subject"}
+            </CardTitle>
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              onClick={() => setShowSubjectForm(false)}
+              onClick={() => {
+                setShowSubjectForm(false);
+                setEditingSubject(null);
+              }}
               aria-label="Close subject form"
             >
               <X className="h-4 w-4" />
@@ -482,7 +657,7 @@ export function AcademicsManager({
           </CardHeader>
           <CardContent>
             <form
-              onSubmit={handleCreateSubject}
+              onSubmit={handleSaveSubject}
               className="grid grid-cols-1 sm:grid-cols-3 gap-4"
             >
               <div className="space-y-1.5">
@@ -521,7 +696,10 @@ export function AcademicsManager({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setShowSubjectForm(false)}
+                  onClick={() => {
+                    setShowSubjectForm(false);
+                    setEditingSubject(null);
+                  }}
                 >
                   Cancel
                 </Button>
@@ -529,7 +707,7 @@ export function AcademicsManager({
                   {savingSubject && (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   )}
-                  Save Subject
+                  {editingSubject ? "Update Subject" : "Save Subject"}
                 </Button>
               </div>
             </form>
@@ -537,16 +715,21 @@ export function AcademicsManager({
         </Card>
       )}
 
-      {/* New Class Form */}
+      {/* Class Form (Create / Edit) */}
       {showClassForm && (
-        <Card className="border-primary/45 shadow-xl">
+        <Card className="border-primary/40">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Create Class</CardTitle>
+            <CardTitle>
+              {editingClass ? `Edit ${editingClass.name}` : "Create Class"}
+            </CardTitle>
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              onClick={() => setShowClassForm(false)}
+              onClick={() => {
+                setShowClassForm(false);
+                setEditingClass(null);
+              }}
               aria-label="Close class form"
             >
               <X className="h-4 w-4" />
@@ -554,7 +737,7 @@ export function AcademicsManager({
           </CardHeader>
           <CardContent>
             <form
-              onSubmit={handleCreateClass}
+              onSubmit={handleSaveClass}
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
             >
               <div className="space-y-1.5">
@@ -564,7 +747,7 @@ export function AcademicsManager({
                   name="subject_id"
                   value={clsSubjectId}
                   onChange={(e) => setClsSubjectId(e.target.value)}
-                  className="flex h-10 w-full rounded-xl border border-input bg-background/70 dark:bg-[#0E0E15] px-3.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   required
                 >
                   {subjects.map((s) => (
@@ -619,7 +802,10 @@ export function AcademicsManager({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setShowClassForm(false)}
+                  onClick={() => {
+                    setShowClassForm(false);
+                    setEditingClass(null);
+                  }}
                 >
                   Cancel
                 </Button>
@@ -627,7 +813,7 @@ export function AcademicsManager({
                   {savingClass && (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   )}
-                  Save Class
+                  {editingClass ? "Update Class" : "Save Class"}
                 </Button>
               </div>
             </form>
@@ -653,10 +839,20 @@ export function AcademicsManager({
               <span className="font-medium">{s.name}</span>
               <button
                 type="button"
+                onClick={() => openEditSubjectForm(s)}
+                aria-label={`Edit ${s.code}`}
+                title="Edit subject"
+                className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer ml-1"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
                 disabled={busyKey === `subj-${s.id}`}
-                onClick={() => handleDeleteSubject(s)}
+                onClick={() => setPendingDelete({ kind: "subject", item: s })}
                 aria-label={`Delete ${s.code}`}
-                className="text-muted-foreground hover:text-[#FF5C7A] transition-colors cursor-pointer ml-1"
+                title="Delete subject"
+                className="text-muted-foreground hover:text-[#FF5C7A] transition-colors cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -670,7 +866,7 @@ export function AcademicsManager({
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <BookOpenCheck className="h-5 w-5 text-[#4D7C0F] dark:text-[#C6F432]" />
+              <BookOpenCheck className="h-5 w-5 text-[#4D7C0F]" />
               Assign Teachers to Classes
             </CardTitle>
             <CardDescription>
@@ -679,7 +875,7 @@ export function AcademicsManager({
             </CardDescription>
           </div>
 
-          <div className="inline-flex rounded-xl border border-border bg-background/70 dark:bg-[#0E0E15] p-1 self-start sm:self-center">
+          <div className="inline-flex rounded-xl border border-border bg-background p-1 self-start sm:self-center">
             <button
               type="button"
               onClick={() => setAssignMode("by_teacher")}
@@ -731,7 +927,7 @@ export function AcademicsManager({
                         className={`w-full text-left rounded-xl border px-3.5 py-3 transition-all cursor-pointer flex items-center justify-between gap-2 ${
                           active
                             ? "border-primary bg-primary/12"
-                            : "border-border bg-background/60 dark:bg-[#0E0E15] hover:border-primary/40"
+                            : "border-border bg-background hover:border-primary/40"
                         }`}
                       >
                         <div className="min-w-0">
@@ -773,8 +969,8 @@ export function AcademicsManager({
                           }
                           className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-all cursor-pointer ${
                             assigned
-                              ? "border-[#65a30d]/45 dark:border-[#C6F432]/45 bg-[#C6F432]/12"
-                              : "border-border bg-background/60 dark:bg-[#0E0E15] hover:border-primary/40"
+                              ? "border-[#65a30d]/45 bg-[#84cc16]/12"
+                              : "border-border bg-background hover:border-primary/40"
                           }`}
                         >
                           <div className="min-w-0">
@@ -795,7 +991,7 @@ export function AcademicsManager({
                           <div
                             className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 ${
                               assigned
-                                ? "bg-[#C6F432] text-[#0B0B12]"
+                                ? "bg-[#65A30D] text-white"
                                 : "border border-border text-transparent"
                             }`}
                           >
@@ -834,8 +1030,8 @@ export function AcademicsManager({
                       }
                       className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
                         assigned
-                          ? "border-[#65a30d]/45 dark:border-[#C6F432]/45 bg-[#C6F432]/12"
-                          : "border-border bg-background/60 dark:bg-[#0E0E15] hover:border-primary/40"
+                          ? "border-[#65a30d]/45 bg-[#84cc16]/12"
+                          : "border-border bg-background hover:border-primary/40"
                       }`}
                     >
                       <div className="min-w-0">
@@ -849,7 +1045,7 @@ export function AcademicsManager({
                       <div
                         className={`h-6 w-6 rounded-lg flex items-center justify-center shrink-0 ${
                           assigned
-                            ? "bg-[#C6F432] text-[#0B0B12]"
+                            ? "bg-[#65A30D] text-white"
                             : "border border-border text-transparent"
                         }`}
                       >
@@ -900,7 +1096,7 @@ export function AcademicsManager({
                 }}
                 className={`rounded-2xl border p-4 transition-all cursor-pointer ${
                   active
-                    ? "border-primary bg-primary/10 shadow-[0_6px_22px_-8px_rgba(124,92,255,0.45)]"
+                    ? "border-primary bg-primary/10"
                     : "border-border bg-card hover:border-primary/40"
                 }`}
               >
@@ -923,32 +1119,57 @@ export function AcademicsManager({
                       {subj?.name}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteClass(cls);
-                    }}
-                    disabled={busyKey === `cls-${cls.id}`}
-                    aria-label={`Delete class ${cls.name}`}
-                    className="p-1.5 rounded-lg text-muted-foreground hover:text-[#FF5C7A] hover:bg-destructive/10 transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditClassForm(cls);
+                      }}
+                      aria-label={`Edit class ${cls.name}`}
+                      title="Edit class"
+                      className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPendingDelete({ kind: "class", item: cls });
+                      }}
+                      disabled={busyKey === `cls-${cls.id}`}
+                      aria-label={`Delete class ${cls.name}`}
+                      title="Delete class"
+                      className="p-1.5 rounded-lg text-muted-foreground hover:text-[#FF5C7A] hover:bg-destructive/10 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
 
-                <div className="mt-3 pt-2.5 border-t border-border/60 space-y-1 text-xs">
-                  <div className="text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      Teachers:{" "}
-                    </span>
-                    {assignedTeachers.length > 0
-                      ? assignedTeachers.join(", ")
-                      : "Unassigned"}
+                <div className="mt-3 pt-2.5 border-t border-border/60 flex items-end justify-between gap-2 text-xs">
+                  <div className="space-y-1 min-w-0">
+                    <div className="text-muted-foreground truncate">
+                      <span className="font-medium text-foreground">
+                        Teachers:{" "}
+                      </span>
+                      {assignedTeachers.length > 0
+                        ? assignedTeachers.join(", ")
+                        : "Unassigned"}
+                    </div>
+                    <div className="text-muted-foreground tabular-nums">
+                      {sCount} enrolled student{sCount === 1 ? "" : "s"}
+                    </div>
                   </div>
-                  <div className="text-muted-foreground">
-                    {sCount} enrolled student(s)
-                  </div>
+                  <Link
+                    href={`/master/attendance?classId=${cls.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground hover:border-primary/50 shrink-0"
+                  >
+                    <CalendarCheck2 className="h-3 w-3 text-primary" />
+                    Attendance
+                  </Link>
                 </div>
               </div>
             );
@@ -958,29 +1179,72 @@ export function AcademicsManager({
         <div className="lg:col-span-7">
           {selectedClass ? (
             <Card>
-              <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <GraduationCap className="h-4 w-4 text-primary" />
-                    Enroll Students in {selectedClass.name} (
-                    {enrolledStudentIds.size})
-                  </CardTitle>
-                  <CardDescription>
-                    Tap any student to add or remove them from this class.
-                  </CardDescription>
+              <CardHeader className="pb-3 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <GraduationCap className="h-4 w-4 text-primary" />
+                      Enroll Students in {selectedClass.name} (
+                      {enrolledStudentIds.size})
+                    </CardTitle>
+                    <CardDescription>
+                      Tap any student or batch-enroll filtered students.
+                    </CardDescription>
+                  </div>
+                  <div className="relative w-full sm:w-60">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input
+                      id="academics-student-search"
+                      name="student_search"
+                      value={studentSearch}
+                      onChange={(e) => setStudentSearch(e.target.value)}
+                      placeholder="Filter students..."
+                      aria-label="Filter students for class enrollment"
+                      className="h-9 pl-8 text-xs"
+                    />
+                  </div>
                 </div>
-                <div className="relative w-full sm:w-60">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                  <Input
-                    id="academics-student-search"
-                    name="student_search"
-                    value={studentSearch}
-                    onChange={(e) => setStudentSearch(e.target.value)}
-                    placeholder="Filter students..."
-                    aria-label="Filter students for class enrollment"
-                    className="h-9 pl-8 text-xs"
-                  />
-                </div>
+                {filteredStudents.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60">
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      Showing {filteredStudents.length} student
+                      {filteredStudents.length === 1 ? "" : "s"}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={
+                          busyKey === "bulk-enroll" ||
+                          filteredStudents.every((s) =>
+                            enrolledStudentIds.has(s.id)
+                          )
+                        }
+                        onClick={() => handleBulkEnroll(true)}
+                      >
+                        {busyKey === "bulk-enroll" && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        )}
+                        Enroll All Filtered
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={
+                          busyKey === "bulk-enroll" ||
+                          filteredStudents.every(
+                            (s) => !enrolledStudentIds.has(s.id)
+                          )
+                        }
+                        onClick={() => handleBulkEnroll(false)}
+                      >
+                        Remove Filtered
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </CardHeader>
               <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[460px] overflow-y-auto">
                 {filteredStudents.map((s) => {
@@ -995,7 +1259,7 @@ export function AcademicsManager({
                       className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
                         enrolled
                           ? "border-primary/50 bg-primary/12"
-                          : "border-border bg-background/60 dark:bg-[#0E0E15] hover:border-primary/40"
+                          : "border-border bg-background hover:border-primary/40"
                       }`}
                     >
                       <div className="min-w-0">
@@ -1033,6 +1297,37 @@ export function AcademicsManager({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={
+          pendingDelete?.kind === "subject"
+            ? `Delete subject ${pendingDelete.item.code}?`
+            : pendingDelete
+            ? `Delete class ${pendingDelete.item.name}?`
+            : ""
+        }
+        description={
+          pendingDelete?.kind === "subject"
+            ? `Deleting ${pendingDelete.item.code} (${pendingDelete.item.name}) also removes all linked classes and their sessions.`
+            : pendingDelete
+            ? `Deleting ${pendingDelete.item.name} permanently removes all its attendance sessions and records.`
+            : ""
+        }
+        confirmLabel={
+          pendingDelete?.kind === "subject" ? "Delete Subject" : "Delete Class"
+        }
+        destructive
+        busy={Boolean(
+          pendingDelete &&
+            busyKey ===
+              (pendingDelete.kind === "subject"
+                ? `subj-${pendingDelete.item.id}`
+                : `cls-${pendingDelete.item.id}`)
+        )}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmPendingDelete}
+      />
     </div>
   );
 }

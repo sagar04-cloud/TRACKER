@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
-import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
 const inter = Inter({
@@ -23,10 +22,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0B0B12" },
-    { media: "(prefers-color-scheme: light)", color: "#F5F6FB" },
-  ],
+  themeColor: "#F5F6FA",
   width: "device-width",
   initialScale: 1,
 };
@@ -42,29 +38,38 @@ export default function RootLayout({
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      suppressHydrationWarning
       className={`${inter.variable} ${spaceGrotesk.variable} h-full antialiased`}
     >
-      <body className="min-h-full text-foreground flex flex-col selection:bg-primary/30 selection:text-foreground">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          enableSystem={false}
-          disableTransitionOnChange={false}
-        >
-          {clerkPublishableKey ? (
-            <ClerkProvider
-              publishableKey={clerkPublishableKey}
-              signInUrl="/login"
-              signInFallbackRedirectUrl="/"
-              afterSignOutUrl="/login"
-            >
-              {children}
-            </ClerkProvider>
-          ) : (
-            children
-          )}
-        </ThemeProvider>
+      <body className="min-h-full text-foreground flex flex-col selection:bg-primary/20 selection:text-foreground">
+        {clerkPublishableKey ? (
+          <ClerkProvider
+            publishableKey={clerkPublishableKey}
+            signInUrl="/login"
+            signInFallbackRedirectUrl="/"
+            afterSignOutUrl="/login"
+            appearance={{
+              theme: "clerk",
+              captcha: { theme: "light" },
+              variables: {
+                colorPrimary: "#6246EA",
+                colorPrimaryForeground: "#FFFFFF",
+                colorBackground: "#FFFFFF",
+                colorForeground: "#11131E",
+                colorMuted: "#F1F2F8",
+                colorMutedForeground: "#5F637A",
+                colorInput: "#F5F6FA",
+                colorInputForeground: "#11131E",
+                colorNeutral: "#11131E",
+                colorBorder: "#E2E5F1",
+                borderRadius: "0.75rem",
+              },
+            }}
+          >
+            {children}
+          </ClerkProvider>
+        ) : (
+          children
+        )}
       </body>
     </html>
   );
