@@ -1,24 +1,49 @@
 import { NextResponse } from "next/server";
+import { clerkClient } from "@clerk/nextjs/server";
 import { requireMasterAdminApi } from "@/lib/master-auth";
-import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import type { UserRole } from "@/types/database";
 
 const VALID_ROLES: UserRole[] = ["master_admin", "teacher", "student"];
+
+function splitName(fullName: string): { firstName: string; lastName?: string } {
+  const parts = fullName.trim().split(/\s+/);
+  const firstName = parts[0] || fullName;
+  const lastName = parts.slice(1).join(" ") || undefined;
+  return { firstName, lastName };
+}
+
+function formatClerkError(err: unknown): string {
+  if (
+    err &&
+    typeof err === "object" &&
+    "errors" in err &&
+    Array.isArray((err as { errors?: unknown[] }).errors)
+  ) {
+    const first = (err as { errors: { longMessage?: string; message?: string }[] })
+      .errors[0];
+    if (first?.longMessage) return first.longMessage;
+    if (first?.message) return first.message;
+  }
+  return err instanceof Error ? err.message : "Clerk user operation failed.";
+}
 
 export async function POST(request: Request) {
   const auth = await requireMasterAdminApi();
   if (!auth.ok) return auth.response;
 
-  if (!isAdminConfigured()) {
+  if (!process.env.CLERK_SECRET_KEY) {
     return NextResponse.json(
-      { error: "Server admin key (SUPABASE_SERVICE_ROLE_KEY) is not configured." },
+      { error: "CLERK_SECRET_KEY is not configured." },
       { status: 500 }
     );
   }
 
   const body = await request.json().catch(() => null);
   if (!body) {
-    return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid request payload." },
+      { status: 400 }
+    );
   }
 
   const email = String(body.email ?? "").trim().toLowerCase();
@@ -29,10 +54,16 @@ export async function POST(request: Request) {
   const department = body.department ? String(body.department).trim() : null;
 
   if (!email || !email.includes("@")) {
-    return NextResponse.json({ error: "A valid email is required." }, { status: 400 });
+    return NextResponse.json(
+      { error: "A valid email is required." },
+      { status: 400 }
+    );
   }
   if (!fullName) {
-    return NextResponse.json({ error: "Full name is required." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Full name is required." },
+      { status: 400 }
+    );
   }
   if (password.length < 8) {
     return NextResponse.json(
@@ -44,26 +75,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid role." }, { status: 400 });
   }
 
-  const admin = createAdminClient();
-  const { data: created, error: createError } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-    user_metadata: { full_name: fullName, role },
-  });
+  const clerk = await clerkClient();
+  const { firstName, lastName } = splitName(fullName);
 
-  if (createError || !created.user) {
+  let clerkUserId: string;
+  try {
+    const clerkUser = await clerk.users.createUser({
+      emailAddress: [email],
+      password,
+      firstName,
+      lastName,
+      publicMetadata: { role },
+    });
+    clerkUserId = clerkUser.id;
+  } catch (err) {
     return NextResponse.json(
-      { error: createError?.message ?? "Failed to create auth user." },
+      { error: formatClerkError(err) },
       { status: 400 }
     );
   }
 
-  // Insert profile via authenticated master_admin client so auth.uid() populates audit_logs
   const { data: profile, error: profileError } = await auth.supabase
     .from("profiles")
     .insert({
-      id: created.user.id,
+      clerk_user_id: clerkUserId,
       email,
       full_name: fullName,
       role,
@@ -75,7 +110,7 @@ export async function POST(request: Request) {
     .single();
 
   if (profileError) {
-    await admin.auth.admin.deleteUser(created.user.id);
+    await clerk.users.deleteUser(clerkUserId).catch(() => null);
     return NextResponse.json({ error: profileError.message }, { status: 400 });
   }
 

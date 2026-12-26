@@ -1,7 +1,5 @@
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { TEACHER_NAV } from "@/lib/navigation";
-import { AppShell } from "@/components/app-shell";
 import {
   TeacherReportsView,
   type TeacherClassReport,
@@ -135,9 +133,5 @@ export default async function TeacherReportsPage() {
     };
   });
 
-  return (
-    <AppShell profile={profile} navItems={TEACHER_NAV}>
-      <TeacherReportsView reports={reports} />
-    </AppShell>
-  );
+  return <TeacherReportsView reports={reports} />;
 }

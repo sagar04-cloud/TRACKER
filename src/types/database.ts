@@ -4,6 +4,7 @@ export type AttendanceStatus = "present" | "absent";
 
 export interface Profile {
   id: string;
+  clerk_user_id: string | null;
   email: string;
   full_name: string;
   role: UserRole;

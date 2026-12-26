@@ -25,7 +25,6 @@ export function AttendanceRing({
 
     function step(now: number) {
       const progress = Math.min(1, (now - start) / duration);
-      // Ease out cubic
       const eased = 1 - Math.pow(1 - progress, 3);
       setAnimatedPct(Math.round(eased * percentage));
       if (progress < 1) {
@@ -37,7 +36,7 @@ export function AttendanceRing({
     return () => cancelAnimationFrame(frame);
   }, [percentage]);
 
-  const size = 176;
+  const size = 172;
   const strokeWidth = 14;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -61,7 +60,7 @@ export function AttendanceRing({
             fill="none"
             stroke="currentColor"
             strokeWidth={strokeWidth}
-            className="text-secondary"
+            className="text-foreground/10"
           />
           <circle
             cx={size / 2}
@@ -74,7 +73,7 @@ export function AttendanceRing({
             strokeDasharray={circumference}
             strokeDashoffset={offset}
             style={{
-              filter: `drop-shadow(0 0 10px ${grade.ringColor}55)`,
+              filter: `drop-shadow(0 0 10px ${grade.ringColor}66)`,
               transition: "stroke-dashoffset 120ms linear",
             }}
           />
@@ -107,19 +106,19 @@ export function AttendanceRing({
         </div>
 
         <div className="grid grid-cols-3 gap-2.5">
-          <div className="rounded-xl border border-border bg-background/50 p-3">
+          <div className="rounded-2xl border border-border bg-white/45 dark:bg-white/8 p-3">
             <p className="text-[11px] text-muted-foreground">Classes Held</p>
             <p className="font-heading text-xl font-bold mt-0.5">{held}</p>
           </div>
-          <div className="rounded-xl border border-[#C6F432]/30 bg-[#C6F432]/10 p-3">
+          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/12 p-3">
             <p className="text-[11px] text-muted-foreground">Present</p>
-            <p className="font-heading text-xl font-bold text-[#5A8C00] dark:text-[#C6F432] mt-0.5">
+            <p className="font-heading text-xl font-bold text-emerald-700 dark:text-[#4ADE80] mt-0.5">
               {present}
             </p>
           </div>
-          <div className="rounded-xl border border-[#FF5C7A]/30 bg-[#FF5C7A]/10 p-3">
+          <div className="rounded-2xl border border-[#FF5C7A]/35 bg-[#FF5C7A]/12 p-3">
             <p className="text-[11px] text-muted-foreground">Absent</p>
-            <p className="font-heading text-xl font-bold text-[#E11D48] dark:text-[#FF5C7A] mt-0.5">
+            <p className="font-heading text-xl font-bold text-[#be123c] dark:text-[#FF5C7A] mt-0.5">
               {absent}
             </p>
           </div>

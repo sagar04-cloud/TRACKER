@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
+import { clerkClient } from "@clerk/nextjs/server";
 import { requireMasterAdminApi } from "@/lib/master-auth";
-import { createAdminClient, isAdminConfigured } from "@/lib/supabase/admin";
 import type { UserRole } from "@/types/database";
 
 const VALID_ROLES: UserRole[] = ["master_admin", "teacher", "student"];
+
+function splitName(fullName: string): { firstName: string; lastName?: string } {
+  const parts = fullName.trim().split(/\s+/);
+  const firstName = parts[0] || fullName;
+  const lastName = parts.slice(1).join(" ") || undefined;
+  return { firstName, lastName };
+}
 
 export async function PATCH(
   request: Request,
@@ -15,7 +22,10 @@ export async function PATCH(
   const { id } = await params;
   const body = await request.json().catch(() => null);
   if (!body) {
-    return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid request payload." },
+      { status: 400 }
+    );
   }
 
   if (id === auth.profile.id && body.is_active === false) {
@@ -30,6 +40,16 @@ export async function PATCH(
       { error: "You cannot demote your own Master Admin role." },
       { status: 400 }
     );
+  }
+
+  const { data: existing, error: fetchErr } = await auth.supabase
+    .from("profiles")
+    .select("id, clerk_user_id")
+    .eq("id", id)
+    .single();
+
+  if (fetchErr || !existing) {
+    return NextResponse.json({ error: "Profile not found." }, { status: 404 });
   }
 
   const updates: Record<string, unknown> = {};
@@ -54,25 +74,44 @@ export async function PATCH(
     updates.is_active = body.is_active;
   }
 
-  if (typeof body.password === "string" && body.password.length > 0) {
-    if (body.password.length < 8) {
+  if (
+    existing.clerk_user_id &&
+    process.env.CLERK_SECRET_KEY &&
+    (updates.full_name ||
+      updates.role ||
+      (typeof body.password === "string" && body.password.length > 0))
+  ) {
+    const clerk = await clerkClient();
+    const clerkPayload: Record<string, unknown> = {};
+
+    if (typeof updates.full_name === "string") {
+      const { firstName, lastName } = splitName(updates.full_name);
+      clerkPayload.firstName = firstName;
+      if (lastName !== undefined) clerkPayload.lastName = lastName;
+    }
+    if (typeof updates.role === "string") {
+      clerkPayload.publicMetadata = { role: updates.role };
+    }
+    if (typeof body.password === "string" && body.password.length > 0) {
+      if (body.password.length < 8) {
+        return NextResponse.json(
+          { error: "New password must be at least 8 characters." },
+          { status: 400 }
+        );
+      }
+      clerkPayload.password = body.password;
+    }
+
+    try {
+      await clerk.users.updateUser(existing.clerk_user_id, clerkPayload);
+    } catch (err) {
       return NextResponse.json(
-        { error: "New password must be at least 8 characters." },
+        {
+          error:
+            err instanceof Error ? err.message : "Failed to update Clerk user.",
+        },
         { status: 400 }
       );
-    }
-    if (!isAdminConfigured()) {
-      return NextResponse.json(
-        { error: "Server admin key is not configured." },
-        { status: 500 }
-      );
-    }
-    const admin = createAdminClient();
-    const { error: pwErr } = await admin.auth.admin.updateUserById(id, {
-      password: body.password,
-    });
-    if (pwErr) {
-      return NextResponse.json({ error: pwErr.message }, { status: 400 });
     }
   }
 
@@ -106,14 +145,12 @@ export async function DELETE(
     );
   }
 
-  if (!isAdminConfigured()) {
-    return NextResponse.json(
-      { error: "Server admin key is not configured." },
-      { status: 500 }
-    );
-  }
+  const { data: existing } = await auth.supabase
+    .from("profiles")
+    .select("clerk_user_id")
+    .eq("id", id)
+    .maybeSingle();
 
-  // Delete profile first via master_admin client so audit_logs records the actor
   const { error: profileDeleteError } = await auth.supabase
     .from("profiles")
     .delete()
@@ -126,14 +163,9 @@ export async function DELETE(
     );
   }
 
-  const admin = createAdminClient();
-  const { error: authDeleteError } = await admin.auth.admin.deleteUser(id);
-
-  if (authDeleteError) {
-    return NextResponse.json(
-      { error: authDeleteError.message },
-      { status: 400 }
-    );
+  if (existing?.clerk_user_id && process.env.CLERK_SECRET_KEY) {
+    const clerk = await clerkClient();
+    await clerk.users.deleteUser(existing.clerk_user_id).catch(() => null);
   }
 
   return NextResponse.json({ deleted: true });

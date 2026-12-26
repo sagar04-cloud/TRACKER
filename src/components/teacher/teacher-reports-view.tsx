@@ -142,10 +142,10 @@ export function TeacherReportsView({
               key={rep.classId}
               type="button"
               onClick={() => setSelectedClassId(rep.classId)}
-              className={`rounded-xl px-4 py-2 text-xs font-medium transition-all cursor-pointer ${
+              className={`rounded-full px-4 py-2 text-xs font-medium transition-all cursor-pointer ${
                 active
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-card border border-border text-muted-foreground hover:text-foreground"
+                  ? "bg-[#0B2C2E] text-white dark:bg-white dark:text-[#0B2C2E] shadow-sm font-semibold"
+                  : "bg-white/55 dark:bg-white/8 border border-border text-muted-foreground hover:text-foreground"
               }`}
             >
               {rep.subjectCode} · {rep.className}
@@ -195,7 +195,7 @@ export function TeacherReportsView({
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="font-heading text-3xl font-bold text-[#5A8C00] dark:text-[#C6F432]">
+                <p className="font-heading text-3xl font-bold text-emerald-700 dark:text-[#4ADE80]">
                   {greatCount}
                 </p>
               </CardContent>

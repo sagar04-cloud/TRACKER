@@ -1,8 +1,6 @@
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { MASTER_NAV } from "@/lib/navigation";
 import type { Profile } from "@/types/database";
-import { AppShell } from "@/components/app-shell";
 import { UsersManager } from "@/components/master/users-manager";
 
 export default async function MasterUsersPage({
@@ -47,14 +45,12 @@ export default async function MasterUsersPage({
   }
 
   return (
-    <AppShell profile={profile} navItems={MASTER_NAV}>
-      <UsersManager
-        initialUsers={(usersRes.data ?? []) as Profile[]}
-        currentAdminId={profile.id}
-        userClassesMap={userClassesMap}
-        initialTab={params.tab}
-        initialAction={params.action}
-      />
-    </AppShell>
+    <UsersManager
+      initialUsers={(usersRes.data ?? []) as Profile[]}
+      currentAdminId={profile.id}
+      userClassesMap={userClassesMap}
+      initialTab={params.tab}
+      initialAction={params.action}
+    />
   );
 }

@@ -13,7 +13,7 @@ import {
   UserX,
   X,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { useSupabase } from "@/lib/supabase/use-supabase";
 import type { AttendanceStatus } from "@/types/database";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,17 +41,29 @@ export interface TeacherClassOption {
   recentDates: string[];
 }
 
+export interface InitialSessionSnapshot {
+  classId: string;
+  date: string;
+  sessionId: string | null;
+  notes: string;
+  updatedAt: string | null;
+  statuses: Record<string, AttendanceStatus>;
+}
+
 export function AttendanceMarker({
   teacherId,
   classes,
   initialClassId,
   initialDate,
+  initialSession,
 }: {
   teacherId: string;
   classes: TeacherClassOption[];
   initialClassId?: string;
   initialDate: string;
+  initialSession?: InitialSessionSnapshot | null;
 }) {
+  const supabase = useSupabase();
   const [selectedClassId, setSelectedClassId] = React.useState<string>(() => {
     if (initialClassId && classes.some((c) => c.id === initialClassId)) {
       return initialClassId;
@@ -59,14 +71,25 @@ export function AttendanceMarker({
     return classes[0]?.id ?? "";
   });
   const [sessionDate, setSessionDate] = React.useState<string>(initialDate);
-  const [notes, setNotes] = React.useState<string>("");
+  const [notes, setNotes] = React.useState<string>(
+    initialSession?.notes ?? ""
+  );
   const [existingSessionId, setExistingSessionId] = React.useState<
     string | null
-  >(null);
-  const [lastUpdatedAt, setLastUpdatedAt] = React.useState<string | null>(null);
+  >(initialSession?.sessionId ?? null);
+  const [lastUpdatedAt, setLastUpdatedAt] = React.useState<string | null>(
+    initialSession?.updatedAt ?? null
+  );
   const [statuses, setStatuses] = React.useState<
     Record<string, AttendanceStatus | undefined>
-  >({});
+  >(initialSession?.statuses ?? {});
+  const sessionCacheRef = React.useRef<Map<string, InitialSessionSnapshot>>(
+    new Map(
+      initialSession
+        ? [[`${initialSession.classId}:${initialSession.date}`, initialSession]]
+        : []
+    )
+  );
   const [recentDatesByClass, setRecentDatesByClass] = React.useState<
     Record<string, string[]>
   >(() => {
@@ -85,16 +108,26 @@ export function AttendanceMarker({
   const selectedClass =
     classes.find((c) => c.id === selectedClassId) ?? null;
 
-  // Load existing session & records when class or date changes
+  // Load existing session & records when class or date changes (using cache first)
   React.useEffect(() => {
     if (!selectedClassId || !sessionDate) return;
+    const cacheKey = `${selectedClassId}:${sessionDate}`;
+    const cached = sessionCacheRef.current.get(cacheKey);
+    if (cached) {
+      setExistingSessionId(cached.sessionId);
+      setLastUpdatedAt(cached.updatedAt);
+      setNotes(cached.notes);
+      setStatuses(cached.statuses);
+      setLoadingSession(false);
+      return;
+    }
+
     let cancelled = false;
 
     async function loadSession() {
       setLoadingSession(true);
       setBanner(null);
       try {
-        const supabase = createClient();
         const { data: sessionRow, error: sErr } = await supabase
           .from("class_sessions")
           .select("id, notes, updated_at")
@@ -106,16 +139,21 @@ export function AttendanceMarker({
         if (cancelled) return;
 
         if (!sessionRow) {
+          const emptySnap: InitialSessionSnapshot = {
+            classId: selectedClassId,
+            date: sessionDate,
+            sessionId: null,
+            notes: "",
+            updatedAt: null,
+            statuses: {},
+          };
+          sessionCacheRef.current.set(cacheKey, emptySnap);
           setExistingSessionId(null);
           setLastUpdatedAt(null);
           setNotes("");
           setStatuses({});
           return;
         }
-
-        setExistingSessionId(sessionRow.id);
-        setLastUpdatedAt(sessionRow.updated_at);
-        setNotes(sessionRow.notes ?? "");
 
         const { data: records, error: rErr } = await supabase
           .from("attendance_records")
@@ -129,7 +167,19 @@ export function AttendanceMarker({
         for (const rec of records ?? []) {
           nextStatuses[rec.student_id] = rec.status as AttendanceStatus;
         }
-        setStatuses(nextStatuses);
+        const snap: InitialSessionSnapshot = {
+          classId: selectedClassId,
+          date: sessionDate,
+          sessionId: sessionRow.id,
+          notes: sessionRow.notes ?? "",
+          updatedAt: sessionRow.updated_at,
+          statuses: nextStatuses,
+        };
+        sessionCacheRef.current.set(cacheKey, snap);
+        setExistingSessionId(snap.sessionId);
+        setLastUpdatedAt(snap.updatedAt);
+        setNotes(snap.notes);
+        setStatuses(snap.statuses);
       } catch (err) {
         if (!cancelled) {
           setBanner({
@@ -149,7 +199,7 @@ export function AttendanceMarker({
     return () => {
       cancelled = true;
     };
-  }, [selectedClassId, sessionDate]);
+  }, [selectedClassId, sessionDate, supabase]);
 
   function markAllPresent() {
     if (!selectedClass) return;
@@ -204,8 +254,6 @@ export function AttendanceMarker({
     setBanner(null);
 
     try {
-      const supabase = createClient();
-
       // 1. Upsert the single class_session for (class_id, session_date)
       const { data: savedSession, error: sessionError } = await supabase
         .from("class_sessions")
@@ -242,6 +290,17 @@ export function AttendanceMarker({
       const wasEdit = Boolean(existingSessionId);
       setExistingSessionId(savedSession.id);
       setLastUpdatedAt(savedSession.updated_at);
+
+      const savedStatuses: Record<string, AttendanceStatus> = {};
+      for (const p of payload) savedStatuses[p.student_id] = p.status;
+      sessionCacheRef.current.set(`${selectedClass.id}:${sessionDate}`, {
+        classId: selectedClass.id,
+        date: sessionDate,
+        sessionId: savedSession.id,
+        notes: notes.trim(),
+        updatedAt: savedSession.updated_at,
+        statuses: savedStatuses,
+      });
 
       setRecentDatesByClass((prev) => {
         const existing = prev[selectedClass.id] ?? [];
@@ -319,10 +378,10 @@ export function AttendanceMarker({
               key={cls.id}
               type="button"
               onClick={() => setSelectedClassId(cls.id)}
-              className={`text-left rounded-2xl border p-4 transition-all duration-200 cursor-pointer ${
+              className={`text-left rounded-3xl border p-4 backdrop-blur-xl transition-all duration-200 cursor-pointer ${
                 active
-                  ? "border-primary bg-primary/12 shadow-[0_8px_24px_-8px_rgba(124,92,255,0.45)]"
-                  : "border-border bg-card hover:border-primary/40"
+                  ? "border-[#0B2C2E] bg-white/75 dark:border-[#2DD4BF] dark:bg-[#2DD4BF]/18 shadow-lg"
+                  : "border-border bg-card hover:border-primary/45"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -451,8 +510,8 @@ export function AttendanceMarker({
               role="status"
               className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm ${
                 banner.type === "success"
-                  ? "border-[#C6F432]/40 bg-[#C6F432]/10 text-[#4e7400] dark:text-[#C6F432]"
-                  : "border-[#FF5C7A]/40 bg-[#FF5C7A]/10 text-[#e11d48] dark:text-[#FF5C7A]"
+                  ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-800 dark:text-[#4ADE80]"
+                  : "border-[#FF5C7A]/40 bg-[#FF5C7A]/12 text-[#be123c] dark:text-[#FF7A93]"
               }`}
             >
               <div className="flex items-center gap-2">
@@ -498,10 +557,10 @@ export function AttendanceMarker({
                     onClick={() => toggleStudentStatus(student.id)}
                     className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 sm:p-4 text-left transition-all duration-150 active:scale-[0.99] cursor-pointer ${
                       isPresent
-                        ? "border-[#C6F432]/45 bg-[#C6F432]/10"
+                        ? "border-emerald-500/45 bg-emerald-500/12"
                         : isAbsent
                         ? "border-[#FF5C7A]/55 bg-[#FF5C7A]/12"
-                        : "border-border bg-background/50 hover:border-primary/40"
+                        : "border-border bg-white/45 dark:bg-white/6 hover:border-primary/45"
                     }`}
                   >
                     <div className="min-w-0">
@@ -515,7 +574,7 @@ export function AttendanceMarker({
 
                     <div className="shrink-0">
                       {isPresent ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C6F432] text-[#0B0B12] px-3 py-1 text-xs font-semibold">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B2C2E] text-white dark:bg-[#4ADE80] dark:text-[#062022] px-3 py-1 text-xs font-semibold">
                           <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                           Present
                         </span>

@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
+import { auth } from "@clerk/nextjs/server";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/types/database";
 
 export async function requireMasterAdminApi(): Promise<
-  | { ok: true; profile: Profile; supabase: Awaited<ReturnType<typeof createClient>> }
+  | {
+      ok: true;
+      profile: Profile;
+      supabase: Awaited<ReturnType<typeof createClient>>;
+    }
   | { ok: false; response: NextResponse }
 > {
-  const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const userId = claimsData?.claims?.sub;
+  const { userId } = await auth();
 
   if (!userId) {
     return {
@@ -17,13 +20,19 @@ export async function requireMasterAdminApi(): Promise<
     };
   }
 
+  const supabase = await createClient();
   const { data: profile, error } = await supabase
     .from("profiles")
     .select("*")
-    .eq("id", userId)
+    .eq("clerk_user_id", userId)
     .single();
 
-  if (error || !profile || !profile.is_active || profile.role !== "master_admin") {
+  if (
+    error ||
+    !profile ||
+    !profile.is_active ||
+    profile.role !== "master_admin"
+  ) {
     return {
       ok: false,
       response: NextResponse.json(

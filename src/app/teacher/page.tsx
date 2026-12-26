@@ -1,9 +1,9 @@
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { TEACHER_NAV } from "@/lib/navigation";
-import { AppShell } from "@/components/app-shell";
+import type { AttendanceStatus } from "@/types/database";
 import {
   AttendanceMarker,
+  type InitialSessionSnapshot,
   type TeacherClassOption,
 } from "@/components/teacher/attendance-marker";
 
@@ -39,8 +39,14 @@ export default async function TeacherPage({
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
 
   const classIds = rawClasses.map((c) => c.id);
+  const today = new Date().toISOString().slice(0, 10);
+  const initialDate = params.date || today;
+  const initialClassId =
+    params.classId && classIds.includes(params.classId)
+      ? params.classId
+      : classIds[0] ?? "";
 
-  const [enrollmentsRes, sessionsRes] =
+  const [enrollmentsRes, sessionsRes, initialSessionRes] =
     classIds.length > 0
       ? await Promise.all([
           supabase
@@ -62,8 +68,50 @@ export default async function TeacherPage({
             .select("class_id, session_date")
             .in("class_id", classIds)
             .order("session_date", { ascending: false }),
+          initialClassId
+            ? supabase
+                .from("class_sessions")
+                .select("id, notes, updated_at")
+                .eq("class_id", initialClassId)
+                .eq("session_date", initialDate)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
         ])
-      : [{ data: [] }, { data: [] }];
+      : [{ data: [] }, { data: [] }, { data: null }];
+
+  let initialSession: InitialSessionSnapshot | null = null;
+  if (initialClassId) {
+    const sess = initialSessionRes.data;
+    if (sess) {
+      const { data: recs } = await supabase
+        .from("attendance_records")
+        .select("student_id, status")
+        .eq("session_id", sess.id);
+
+      const statuses: Record<string, AttendanceStatus> = {};
+      for (const r of recs ?? []) {
+        statuses[r.student_id] = r.status as AttendanceStatus;
+      }
+
+      initialSession = {
+        classId: initialClassId,
+        date: initialDate,
+        sessionId: sess.id,
+        notes: sess.notes ?? "",
+        updatedAt: sess.updated_at,
+        statuses,
+      };
+    } else {
+      initialSession = {
+        classId: initialClassId,
+        date: initialDate,
+        sessionId: null,
+        notes: "",
+        updatedAt: null,
+        statuses: {},
+      };
+    }
+  }
 
   const classOptions: TeacherClassOption[] = rawClasses.map((cls) => {
     const subj = Array.isArray(cls.subjects) ? cls.subjects[0] : cls.subjects;
@@ -97,16 +145,13 @@ export default async function TeacherPage({
     };
   });
 
-  const today = new Date().toISOString().slice(0, 10);
-
   return (
-    <AppShell profile={profile} navItems={TEACHER_NAV}>
-      <AttendanceMarker
-        teacherId={profile.id}
-        classes={classOptions}
-        initialClassId={params.classId}
-        initialDate={params.date || today}
-      />
-    </AppShell>
+    <AttendanceMarker
+      teacherId={profile.id}
+      classes={classOptions}
+      initialClassId={initialClassId}
+      initialDate={initialDate}
+      initialSession={initialSession}
+    />
   );
 }

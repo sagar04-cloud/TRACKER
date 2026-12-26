@@ -1,4 +1,4 @@
-import { createBrowserClient } from "@supabase/ssr";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 function getSupabasePublicKey(): string | undefined {
   return (
@@ -11,7 +11,9 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && getSupabasePublicKey());
 }
 
-export function createClient() {
+export function createClerkSupabaseClient(
+  getToken: () => Promise<string | null>
+) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publicKey = getSupabasePublicKey();
 
@@ -21,5 +23,7 @@ export function createClient() {
     );
   }
 
-  return createBrowserClient(url, publicKey);
+  return createSupabaseClient(url, publicKey, {
+    accessToken: getToken,
+  });
 }
